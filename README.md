@@ -4,6 +4,8 @@
 
 阅读前最好了解 Ethernet、IPv4 和基本路由，并熟悉 Linux 命令行。没有接触过 P4，可以从环境搭建和 Hello P4 开始。已有实验环境，也可以直接查阅需要的章节。
 
+个人站的 [P4 学习导读与速查](https://zhh2001.github.io/sdn/p4)整理了阅读顺序和相关网络笔记。
+
 [章节目录](#章节目录) · [实验说明](./examples/README.md) · [术语表](./appendix/B-术语表.md) · [常见问题](./appendix/D-常见问题.md)
 
 ## 从哪里开始
@@ -80,8 +82,9 @@ sudo bash examples/check-env.sh
 | [04 · IPv4 ACL](./examples/04-acl/README.md)              | 五元组三元匹配、规则优先级与计数，允许后查二层表    |
 | [05 · ECMP](./examples/05-ecmp/README.md)                 | CRC32 选路与同流稳定性，对照 Thrift、P4Runtime 配置 |
 | [VSS 架构参考](./examples/vss/README.md)                  | VSS 架构接口、四表处理流程与 `p4test` 静态检查      |
+| [TCP 选项解析](./examples/tcp-options/README.md)          | 报头联合体栈、长度检查、预读与可变长提取           |
 
-Hello P4 逐字节比较从同一端口返回的帧，ECMP 检查报文是否到达预期的下一跳，并核对 MAC、TTL 和校验和。VSS 作为架构阅读示例，通过 `p4test` 检查接口与程序装配。运行入口与依赖汇总见[示例总览](./examples/README.md)，各例 README 说明拓扑、输入范围、配置方法与验证预期。
+Hello P4 逐字节比较从同一端口返回的帧，ECMP 检查报文是否到达预期的下一跳，并核对 MAC、TTL 和校验和。VSS 和 TCP 选项分别作为架构与子解析器阅读示例，使用 `p4test` 检查语言规则。运行入口与依赖汇总见[示例总览](./examples/README.md)，各例 README 说明拓扑、输入范围、配置方法与验证预期。
 
 ## 工具与环境
 

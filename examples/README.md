@@ -1,6 +1,6 @@
 # 示例代码
 
-这里的五个编号示例使用 P4<sub>16</sub>、V1Model 和 BMv2，从报文反射逐步扩展到静态转发、ACL 和 ECMP。每个目录都有源码、运行脚本和验证程序，可以单独运行。`vss/` 是另一种架构的阅读示例，只做语言层检查。
+这里的五个编号示例使用 P4<sub>16</sub>、V1Model 和 BMv2，从报文反射逐步扩展到静态转发、ACL 和 ECMP。每个目录都有源码、运行脚本和验证程序，可以单独运行。`vss/` 和 `tcp-options/` 分别是架构与子解析器阅读示例，使用 `p4test` 检查语言规则。
 
 ## 选择一个实验
 
@@ -12,6 +12,7 @@
 | [04-acl](./04-acl/README.md)                 | 五元组 ACL、优先级与计数，允许后查二层转发表 | Thrift               | [第 8 章](../docs/08-匹配动作表.md)、[第 12 章](../docs/12-外部对象Extern.md)         |
 | [05-ecmp](./05-ecmp/README.md)               | CRC32 选路、同流稳定性与两个出口的报文核对   | Thrift 或 P4Runtime  | [第 12 章](../docs/12-外部对象Extern.md)、[第 15 章](../docs/15-P4Runtime控制平面.md) |
 | [vss](./vss/README.md)                       | VSS 架构接口与静态检查                       | 本仓库未提供运行目标 | [第 10 章](../docs/10-架构与包.md)                                                    |
+| [tcp-options](./tcp-options/README.md)       | 报头联合体栈与 TCP 选项解析                  | 子解析器接口         | [第 5 章](../docs/05-类型系统.md)、[第 6 章](../docs/06-Parser解析器.md)                 |
 
 ## 运行前
 
@@ -33,7 +34,7 @@ sudo bash examples/check-env.sh
 | 02~05 的 Thrift 配置 | `simple_switch_CLI`                                   |
 | 02~04 的连通性检查   | `ping`                                                |
 | 手工抓包              | `tcpdump`                                             |
-| VSS 静态检查          | `p4test`                                              |
+| VSS 与 TCP 选项的语言检查 | `p4test`                                           |
 
 01、02、03、05 的验证程序使用 `os.setns`，需要 Linux Python 3.12+。04 的验证程序使用 BMv2 文件端口，需要 Python 3.10+。编号示例的逐帧验证均使用 Python 标准库。
 
@@ -85,6 +86,8 @@ sudo bash examples/01-hello/run.sh --keep
 
 VSS 的架构声明、参考程序及 `p4test` 检查命令见其 [README](./vss/README.md)。
 
+TCP 选项目录提供可复用的子解析器及其 [README](./tcp-options/README.md)，说明输入边界、支持的选项种类和语言检查命令。
+
 ## 如何判断结果
 
 各例的验证重点如下，运行后可对照脚本输出与对应 README 中的检查项目：
@@ -94,6 +97,7 @@ VSS 的架构声明、参考程序及 `p4test` 检查命令见其 [README](./vss
 - ACL 示例在文件端口实例中精确核对报文和计数器，再用三主机拓扑检查允许、拒绝路径。
 - ECMP 示例把两个下一跳作为接收端，逐帧核对哈希选路、同流稳定性和输出报头。
 - VSS 查看 `p4test` 的退出状态与诊断，检查类型、参数方向和包实例装配。
+- TCP 选项检查子解析器的类型、状态转移和提取表达式，调用方按说明传入选项区长度。
 
 逐帧检查以验证程序设置的观察窗口为准，具体用例和等待时间见各例 README。
 

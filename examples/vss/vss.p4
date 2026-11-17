@@ -1,6 +1,6 @@
 // VSS architecture reference, based on P4_16 v1.2.5 Section 5.3.
 // This is a local reading example, not a BMv2 V1Model program.
-// See README.md for table configuration and TTL boundary conditions.
+// See README.md for table configuration and TTL handling.
 
 // Include P4 core library
 #include <core.p4>
@@ -131,14 +131,15 @@ control TopPipe(inout Parsed_packet headers,
 
     /**
      * Match TTL after Set_nhop has decremented it.
-     * The control plane must install 0 -> Send_to_cpu.
-     * An input TTL of 0 wraps to 255 before this table, so it needs
-     * separate handling when adapting this reference for deployment.
+     * The zero-TTL entry is fixed in the source.
      */
     table check_ttl {
         key = { headers.ip.ttl: exact; }
         actions = { Send_to_cpu; NoAction; }
         const default_action = NoAction; // Defined in core.p4
+        const entries = {
+            0: Send_to_cpu();
+        }
     }
 
     /**
@@ -188,6 +189,11 @@ control TopPipe(inout Parsed_packet headers,
     apply {
         if (parseError != error.NoError) {
             Drop_action();  // Invoke drop directly
+            return;
+        }
+        // Handle zero before the 8-bit decrement in Set_nhop.
+        if (headers.ip.ttl == 0) {
+            Send_to_cpu();
             return;
         }
         // Identify the executed action before using nextHop.
