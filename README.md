@@ -4,9 +4,7 @@
 
 阅读前最好了解 Ethernet、IPv4 和基本路由，并熟悉 Linux 命令行。没有接触过 P4，可以从环境搭建和 Hello P4 开始。已有实验环境，也可以直接查阅需要的章节。
 
-个人站的 [P4 学习导读与速查](https://zhh2001.github.io/sdn/p4)整理了阅读顺序和相关网络笔记。
-
-[章节目录](#章节目录) · [实验说明](./examples/README.md) · [术语表](./appendix/B-术语表.md) · [常见问题](./appendix/D-常见问题.md)
+[章节目录](#章节目录) · [实验说明](./examples/README.md) · [语法与编译速查](./appendix/E-语法与编译速查.md) · [术语表](./appendix/B-术语表.md) · [常见问题](./appendix/D-常见问题.md)
 
 ## 从哪里开始
 
@@ -24,6 +22,8 @@ sudo bash examples/check-env.sh
 2. 读第 4~9 章，掌握类型、Parser、Control、表与 Deparser，再查看 L2 示例中的单播和泛洪处理。
 3. 读第 10~13 章，结合 IPv4 路由、ACL 和 ECMP 示例，区分语言规则、架构接口与目标行为。
 4. 读第 14~16 章，练习编译、配置与调试，再了解 P4Runtime 和其他架构。ECMP 示例提供 Thrift 与 P4Runtime 两种配置方式，可作对照。
+
+Mininet、P4Runtime 和 INT 的相关笔记收在[个人站的 SDN 专栏](https://zhh2001.github.io/sdn/)。
 
 ## 章节目录
 
@@ -69,6 +69,7 @@ sudo bash examples/check-env.sh
 - [B · 术语表](./appendix/B-术语表.md)
 - [C · 学习资源与规范版本](./appendix/C-学习资源.md)
 - [D · 常见问题与调试方法](./appendix/D-常见问题.md)
+- [E · 语法与编译速查](./appendix/E-语法与编译速查.md)
 
 ## 配套实验
 
