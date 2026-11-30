@@ -275,7 +275,7 @@ V1Model 的 `verify_checksum` 通过 `checksum_error` 报告校验和检查结�
 
 ## 6.8 `lookahead`
 
-`packet.lookahead<T>()` 从当前游标查看一个定长值，但不消耗输入。T 须为目标支持的定长类型。数据不足时产生 `PacketTooShort`。
+`packet.lookahead<T>()` 从当前游标读取一个 `T` 类型的定长值，游标保持原位。剩余数据不足时，当前解析路径以 `error.PacketTooShort` 结束。
 
 假设 `Byte_h` 含一个 `bit<8>` 字段 `value`，下面的两次读取从同一位置开始：
 
@@ -284,7 +284,9 @@ bit<8> peeked = packet.lookahead<bit<8>>();
 packet.extract(hdr.byte);
 ```
 
-如果两步都成功，`peeked` 与 `hdr.byte.value` 相同，只有后一步把游标推进 8 位。若 `lookahead` 返回的类型包含报头，成功返回的报头是有效的。
+如果两步都成功，`peeked` 与 `hdr.byte.value` 相同，只有 `extract` 把游标推进 8 位。若 `lookahead` 返回的值包含报头，成功返回的报头是有效的。
+
+在 BMv2 上，如果输入从 `AB CD` 开始，`lookahead<bit<4>>()` 读到 `0xA`，`lookahead<bit<12>>()` 读到 `0xABC`。以总宽度仅为 4 位的报头作为类型参数时，BMv2 后端会在编译阶段拒绝。报头的对齐要求见 [9.8 节](./09-Deparser反解析器.md#98-位宽字节对齐与-varbit)。
 
 解析 TCP 选项时，可以先查看 kind，再转移到对应状态：
 
@@ -297,13 +299,15 @@ transition select(packet.lookahead<bit<8>>()) {
 }
 ```
 
-解析 TCP 选项时，还需依据数据偏移界定选项区域，检查选项长度，并在继续循环的路径上消耗输入。`lookahead` 本身不推进游标。
+`select` 先求预读值，再匹配标签。预读失败时，Parser 在匹配前结束解析，即使写了 `default` 也不会执行该分支。解析 TCP 选项时，还需依据数据偏移界定选项区域，检查选项长度，并在继续循环的路径上用 `extract` 或 `advance` 消耗输入。
 
 ## 6.9 `advance` 与跳过
 
-`packet.advance(32)` 消耗 32 位，不保存其内容。数据不足时以 `PacketTooShort` 失败，目标也可能对动态长度及对齐方式施加限制。
+`packet.advance(bits)` 跳过 `bits` 位，`bits` 的类型为 `bit<32>`。例如，`packet.advance(32)` 跳过 4 字节，`packet.advance(0)` 保持游标原位。
 
-另一种形式是向 `_` 提取，类型参数仍然必须是报头：
+BMv2 支持在运行时计算跳过的位数。它先检查字节对齐，位数不是 8 的倍数时报告 `error.ParserInvalidArgument`。通过对齐检查后，若剩余输入不足则报告 `error.PacketTooShort`。两种错误都会结束当前解析路径，失败的 `advance` 不推进游标。[BMv2 的 `advance` 实现](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_sim/parser.cpp#L419-L480)
+
+另一种写法是向 `_` 提取，类型参数指定要跳过的定长报头。
 
 ```p4
 header Skip32_h {
@@ -317,7 +321,7 @@ header Skip32_h {
 packet.extract<Skip32_h>(_);
 ```
 
-`packet.extract<bit<32>>(_)` 不符合固定报头提取的要求，本机 BMv2 后端会拒绝它。只想跳过固定位数时，直接使用 `advance` 更清楚。
+`packet.extract<Skip32_h>(_)` 与 `packet.advance(32)` 都跳过 4 字节。若将类型参数写成 `bit<32>`，BMv2 后端会拒绝编译。
 
 跳过的数据既未保存为报头，又已离开未解析负载区，在 BMv2 中不会自动出现在 Deparser 输出中。需要保留的内容应提取到有名字的报头，再通过 `emit` 输出。
 

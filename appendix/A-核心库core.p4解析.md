@@ -103,11 +103,11 @@ packet.advance(32w8);
 packet.extract(hdr.third);
 ```
 
-若输入从 `A1 B2 C3 D4` 开始，则 `meta.peek` 与 `hdr.first.value` 都是 `0xA1`，`hdr.third.value` 为 `0xC3`，游标停在 `D4` 之前。`lookahead` 只观察 `A1`，第一次 `extract` 消耗 `A1`，`advance` 跳过 `B2`。在支持 `length()` 的目标上，它仍返回整个输入报文的字节数。
+若输入为 `A1 B2 C3 D4`，`meta.peek` 与 `hdr.first.value` 都是 `0xA1`，`hdr.third.value` 为 `0xC3`，游标停在 `D4` 之前。`advance` 已跳过 `B2`。如果 Deparser 依次输出 `hdr.first` 和 `hdr.third`，BMv2 会把未解析的 `D4` 接到末尾，输出 `A1 C3 D4`。在支持 `length()` 的目标上，`length()` 仍返回整个输入报文的字节数。
 
 可变长提取的第二个参数只表示 **`varbit` 字段本身的位数**。例如目的报头含 `bit<16> kind` 和 `varbit<64> data`，调用 `extract(hdr.variable, 32w24)` 共消耗 `16 + 24 = 40` 位。位宽计算、容量检查和目标对齐约束见 [6.6 节](../docs/06-Parser解析器.md#66-extract-方法)。
 
-`extract`、`lookahead`、`advance` 因数据不足而失败时，会记录 `PacketTooShort` 并转到 `reject`。成功的 `lookahead` 若返回含报头的值，其中的报头为有效状态，输入游标保持不变。
+`extract`、`lookahead`、`advance` 因数据不足而失败时，会记录 `PacketTooShort` 并转到 `reject`。BMv2 的 `advance` 先检查位数是否为 8 的倍数，见 [6.9 节](../docs/06-Parser解析器.md#69-advance-与跳过)。
 
 `length()` 需要目标能提供整个输入报文的长度。采用 cut-through 处理的设备若在整包到齐前开始解析，可以在编译或加载阶段拒绝该调用。
 
