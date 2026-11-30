@@ -46,10 +46,7 @@ p4c-bm2-ss --version
 echo "软件交换机：$(command -v simple_switch)"
 simple_switch --version
 
-p4c-bm2-ss --std p4-16 --target bmv2 --arch v1model \
-    -o "$work_dir/hello.json" \
-    --p4runtime-files "$work_dir/hello.p4info.txtpb" \
-    "$script_dir/01-hello/hello.p4"
+bash "$script_dir/01-hello/build.sh" "$work_dir" >/dev/null
 test -s "$work_dir/hello.json"
 test -s "$work_dir/hello.p4info.txtpb"
 echo "PASS：Hello P4 编译成功，已生成 BMv2 JSON 和 P4Info"

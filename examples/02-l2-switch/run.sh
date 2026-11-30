@@ -166,7 +166,9 @@ if (( keep )); then
     echo "  sudo ip netns exec l2-$suffix-h1 tcpdump -Q in -n -e -i eth0"
     echo "  sudo ip netns exec l2-$suffix-h1 ping -c 2 -W 1 10.0.0.2"
     echo "  simple_switch_CLI --thrift-port $thrift_port"
-    echo "重新验证：sudo python3 $script_dir/verify.py ${created_namespaces[*]}"
+    printf '重新验证：sudo python3'
+    printf ' %q' "$script_dir/verify.py" "${created_namespaces[@]}"
+    printf '\n'
     echo "日志：$work_dir/switch.log、$work_dir/cli.log（退出时删除）"
     wait "$switch_pid"
     echo "FAIL：BMv2 已退出" >&2

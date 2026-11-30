@@ -183,7 +183,7 @@ if (( keep )); then
     echo "  sudo ip netns exec acl-$suffix-h1 tcpdump -Q in -n -e -i eth0"
     echo "  sudo ip netns exec acl-$suffix-h1 ping -c 2 -W 1 10.0.0.2"
     echo "  simple_switch_CLI --thrift-port $thrift_port"
-    echo "独立文件端口验证：sudo python3 $script_dir/verify.py $work_dir/acl.json"
+    printf '独立文件端口验证：sudo python3 %q %q\n' "$script_dir/verify.py" "$work_dir/acl.json"
     echo "日志：$work_dir/switch.log、$work_dir/cli.log（退出时删除）"
     wait "$switch_pid"
     echo "FAIL：BMv2 已退出" >&2

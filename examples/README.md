@@ -48,7 +48,7 @@ sudo bash examples/check-env.sh
 bash examples/01-hello/build.sh
 ```
 
-`build.sh` 默认把 BMv2 JSON 与 `.p4info.txtpb` 写入示例目录，也可用第一个参数指定输出目录。BMv2 加载 JSON 执行转发，P4Info 描述控制平面接口。本仓库的 Thrift 配置使用 JSON 中的对象信息，ECMP 的 P4Runtime 模式则使用 P4Info 和 JSON 安装流水线。
+`build.sh` 默认把 BMv2 JSON 与 `.p4info.txtpb` 写入示例目录，也可用第一个参数指定输出目录。相对路径以执行命令时所在的目录为准，路径含空格时用引号括起来。BMv2 加载 JSON 执行转发，P4Info 描述控制平面接口。本仓库的 Thrift 配置使用 JSON 中的对象信息，ECMP 的 P4Runtime 模式则使用 P4Info 和 JSON 安装流水线。
 
 运行完整实验：
 
@@ -64,7 +64,7 @@ sudo bash examples/01-hello/run.sh
 sudo bash examples/01-hello/run.sh --keep
 ```
 
-验证通过后，脚本打印实际命名空间、观察命令和日志位置。结束时按 Ctrl+C，脚本清理自己创建的资源。手工启动的抓包程序应先停止，需要保存的日志也应在退出前复制。
+验证通过后，脚本打印可直接复制的观察和重新验证命令，以及日志位置。结束时按 Ctrl+C，脚本清理自己创建的资源。手工启动的抓包程序应先停止，需要保存的日志也应在退出前复制。
 
 各示例的 `verify.py` 参数和权限要求不同。通常由 `run.sh` 调用，独立运行时请参考相应 README。ACL 的文件端口验证可以使用普通用户运行，其他示例需要访问已创建的网络命名空间。
 

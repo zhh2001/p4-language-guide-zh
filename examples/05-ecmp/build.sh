@@ -5,9 +5,16 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 output_dir=${1:-$script_dir}
 mkdir -p -- "$output_dir"
 
-p4c-bm2-ss --std p4-16 --target bmv2 --arch v1model \
-    -o "$output_dir/ecmp.json" \
-    --p4runtime-files "$output_dir/ecmp.p4info.txtpb" \
-    "$script_dir/ecmp.p4"
+(
+    if [[ $output_dir != /* ]]; then
+        output_dir="$PWD/$output_dir"
+    fi
+    cd -- "$script_dir"
+    # 用相对源码名，避免 BMv2 编译器将含空格的路径拆开传给预处理器。
+    p4c-bm2-ss --std p4-16 --target bmv2 --arch v1model \
+        -o "$output_dir/ecmp.json" \
+        --p4runtime-files "$output_dir/ecmp.p4info.txtpb" \
+        ecmp.p4
+)
 
 echo "已生成：$output_dir/ecmp.json、$output_dir/ecmp.p4info.txtpb"

@@ -197,7 +197,9 @@ if (( keep )); then
     echo "拓扑已保留，Ctrl+C 结束并清理。另开终端可执行："
     echo "  sudo ip netns exec ecmp-$suffix-nh1 tcpdump -Q in -n -e -i eth0"
     echo "  sudo ip netns exec ecmp-$suffix-nh2 tcpdump -Q in -n -e -i eth0"
-    echo "  sudo python3 $script_dir/verify.py ecmp-$suffix-h1 ecmp-$suffix-nh1 ecmp-$suffix-nh2"
+    printf '  sudo python3'
+    printf ' %q' "$script_dir/verify.py" "${created_namespaces[@]}"
+    printf '\n'
     if (( ! p4runtime )); then
         echo "  simple_switch_CLI --thrift-port $thrift_port"
     fi
