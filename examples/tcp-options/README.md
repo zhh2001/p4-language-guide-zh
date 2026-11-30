@@ -42,6 +42,8 @@ SACK 的长度字段为 `bit<8>`。代码先检查长度为 10~34、去掉两个
 | `PacketTooShort` | 实际报文不足以完成当前的 `lookahead`、`extract` 或 `advance` |
 | `StackOutOfBounds` | 提取选项时已占满 10 个栈位置 |
 
+在 BMv2 上，失败前已提取的选项仍是有效的栈成员。外层 Parser 会停止解析，Ingress 可读取 `parser_error`。子解析器的错误传播见[第 6.11 节](../../docs/06-Parser解析器.md#611-子解析器sub-parser)。
+
 需要重新组装 TCP 报头时，应保留或重建填充，并核对 Data Offset 与 TCP 校验和。
 
 ## 验证

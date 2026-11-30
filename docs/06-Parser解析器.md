@@ -388,11 +388,17 @@ parser Outer(packet_in packet, out IPv4_h ipv4) {
 }
 ```
 
-调用示例中的 Parser 前，游标应已位于 IPv4 报头。两个 Parser 使用同一个 `packet_in`，子解析器消耗的数据会反映在返回后的游标位置。
+调用 `Outer` 前，游标应已位于 IPv4 报头。`packet_in` 按引用传递，两个 Parser 共用同一个游标。子解析器成功提取 IPv4 报头后，外层从该报头之后继续读取。
 
-子解析器到达 `accept`，调用者从 `apply` 后继续执行。子解析器发生解析失败，则失败传播到调用者，后面的语句不再执行。直接或间接递归调用均不允许。
+子解析器到达 `accept` 后，`out` 和 `inout` 参数写回实参，调用者从 `apply` 后继续执行。子解析器到达 `reject` 时，调用者也转到 `reject`，`apply` 后的语句不再执行。Parser 禁止直接或间接递归调用。见本教程[第 4.8 节](./04-语法基础.md#48-参数方向修饰符)。
 
-`out` 报头参数会在调用开始时初始化为无效。需要子解析器继续修改已经提取的报头时，应使用 `inout`。
+进入子解析器时，`out` 报头形参初始化为无效，`inout` 报头形参带入实参的内容和有效位。需要子解析器修改已经提取的报头时，可使用 `inout`。
+
+在 BMv2 上实测，若上例的 `extract` 成功，`verify` 随后因版本错误失败，Ingress 仍能看到有效的 `ipv4`，同时收到 `IPv4BadVersion`。若输入不足以提取 IPv4 报头，`ipv4` 保持无效，Ingress 收到 `PacketTooShort`。
+
+失败时的可见结果与参数传递方式有关。把同一报头传给子解析器的两个 `out` 参数时，实测 p4c 先提取到两个临时报头，成功返回后才写回实参。若中途 `verify` 失败，临时报头没有写回，游标停在已提取的字节之后。
+
+Ingress 应检查 `parser_error` 处理已记录的解析错误。BMv2 实测中，子解析器显式转到 `reject` 或 `select` 没有匹配项时，外层也会停止解析，但 Ingress 读到 `NoError`。需要让 Ingress 识别这类失败时，按 [6.4 节](#64-transition-语句)使用 `verify` 记录错误。
 
 ## 6.12 Parser 里的局部变量与实例
 
