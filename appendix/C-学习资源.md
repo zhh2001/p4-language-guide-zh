@@ -36,22 +36,22 @@
 
 ### 基础
 
-- Pat Bosshart 等：[P4: programming protocol-independent packet processors](https://doi.org/10.1145/2656877.2656890)，*ACM SIGCOMM Computer Communication Review*，44(3): 87–95，2014。介绍协议无关、目标无关与可重配置的设计动机，反映了 P4 语言早期的设计。
+- Pat Bosshart 等：[P4: programming protocol-independent packet processors](https://doi.org/10.1145/2656877.2656890)，*ACM SIGCOMM Computer Communication Review*，44(3): 87-95，2014。介绍协议无关、目标无关与可重配置的设计动机，反映了 P4 语言早期的设计。
 - Lavanya Jose 等：[Compiling Packet Programs to Reconfigurable Switches](https://www.usenix.org/conference/nsdi15/technical-sessions/presentation/jose)，*NSDI 2015*。讨论如何在数据与控制依赖、存储容量等约束下，将逻辑表映射到硬件流水级。
 
 ### 网内计算与系统实践
 
-- Xin Jin 等：[NetCache: Balancing Key-Value Stores with Fast In-Network Caching](https://doi.org/10.1145/3132747.3132764)，*SOSP 2017*，121–136。关注热点键值缓存、缓存一致性及交换机与服务器的分工。
-- Huynh Tu Dang 等：[P4xos: Consensus as a Network Service](https://doi.org/10.1109/TNET.2020.2992106)，*IEEE/ACM Transactions on Networking*，28(4): 1726–1738，2020。研究用可编程交换机加速 Paxos，可重点阅读协议角色的分工、状态存储与故障处理。
+- Xin Jin 等：[NetCache: Balancing Key-Value Stores with Fast In-Network Caching](https://doi.org/10.1145/3132747.3132764)，*SOSP 2017*，121~136。关注热点键值缓存、缓存一致性及交换机与服务器的分工。
+- Huynh Tu Dang 等：[P4xos: Consensus as a Network Service](https://doi.org/10.1109/TNET.2020.2992106)，*IEEE/ACM Transactions on Networking*，28(4): 1726~1738，2020。研究用可编程交换机加速 Paxos，可重点阅读协议角色的分工、状态存储与故障处理。
 
 ### 程序验证
 
-- Radu Stoenescu 等：[Debugging P4 Programs with Vera](https://doi.org/10.1145/3230543.3230548)，*SIGCOMM 2018*，518–532。通过符号执行检查 P4 程序及表项快照，适合了解解析、反解析和转发属性的验证方法。
+- Radu Stoenescu 等：[Debugging P4 Programs with Vera](https://doi.org/10.1145/3230543.3230548)，*SIGCOMM 2018*，518~532。通过符号执行检查 P4 程序及表项快照，适合了解解析、反解析和转发属性的验证方法。
 
 ### INT 与遥测
 
 - Changhoon Kim 等：[In-band Network Telemetry via Programmable Dataplanes](https://github.com/nkatta/nkatta.github.io/blob/37ee48e6e46818cfe6a8d3365a59e573c0d845c2/papers/int-demo.pdf)，*SIGCOMM 2015* 产业演示（作者稿）。以软件交换机为原型，展示用 P4 采集交换机内部状态、定位时延问题的早期 INT 方案。
-- Shaofei Tang 等：[Sel-INT: A Runtime-Programmable Selective In-Band Network Telemetry System](https://doi.org/10.1109/TNSM.2019.2953327)，*IEEE Transactions on Network and Service Management*，17(2): 708–721，2020。研究遥测采样率与数据类型的运行时选择，原型基于 POF 和扩展的 Open vSwitch，适合比较不同的遥测设计。
+- Shaofei Tang 等：[Sel-INT: A Runtime-Programmable Selective In-Band Network Telemetry System](https://doi.org/10.1109/TNSM.2019.2953327)，*IEEE Transactions on Network and Service Management*，17(2): 708~721，2020。研究遥测采样率与数据类型的运行时选择，原型基于 POF 和扩展的 Open vSwitch，适合比较不同的遥测设计。
 
 INT 的报文格式、采集指令与报告机制可查阅 [p4-applications 的遥测规范目录](https://github.com/p4lang/p4-applications/tree/7eedb79d40e60ceb6d87f1a3682f75c28fc2b2ba/telemetry/specs)，引用或实现时写明所采用的文档及版本。
 

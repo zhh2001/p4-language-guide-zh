@@ -143,7 +143,7 @@ transition select(hdr.ipv4.ihl, hdr.ipv4.protocol) {
 
 `value &&& mask` 描述满足 `(输入 & mask) == (value & mask)` 的值。掩码位为 0 的位置不参与比较。
 
-例如，`8w0x0A &&& 8w0x0F` 匹配低四位为 `1010` 的 16 个值。对 16 位端口字段，下列分支匹配 0–1023：
+例如，`8w0x0A &&& 8w0x0F` 匹配低四位为 `1010` 的 16 个值。对 16 位端口字段，下列分支匹配 0~1023：
 
 ```p4
 transition select(hdr.tcp.dstPort) {
