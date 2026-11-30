@@ -99,7 +99,7 @@ if (( keep )); then
     echo "拓扑已保留，Ctrl+C 结束并清理。另开终端可执行："
     echo "  sudo ip netns exec $ns1 tcpdump -Q in -n -e -i eth0 arp"
     echo "  sudo ip netns exec $ns1 ping -c 2 -W 1 10.0.0.2"
-    echo "重新验证：sudo python3 $script_dir/verify.py $ns1 $ns2"
+    printf '重新验证：sudo python3 %q %q %q\n' "$script_dir/verify.py" "$ns1" "$ns2"
     echo "BMv2 日志：$work_dir/switch.log（退出时删除）"
     wait "$switch_pid"
     echo "FAIL：BMv2 已退出" >&2

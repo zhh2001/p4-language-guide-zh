@@ -24,7 +24,7 @@ bash examples/01-hello/build.sh
 sudo bash examples/01-hello/run.sh
 ```
 
-`build.sh` 默认在示例目录中生成 `hello.json` 和 `hello.p4info.txtpb`，也可用第一个参数指定输出目录。BMv2 加载 `hello.json`，程序直接根据入端口选择输出。`hello.p4info.txtpb` 供查看控制平面接口描述。
+`build.sh` 默认在示例目录中生成 `hello.json` 和 `hello.p4info.txtpb`，也可用第一个参数指定输出目录。相对路径以执行命令时所在的目录为准。BMv2 加载 `hello.json`，程序直接根据入端口选择输出。`hello.p4info.txtpb` 供查看控制平面接口描述。
 
 `run.sh` 自动将当前源码编译到临时目录，随后创建拓扑、启动 BMv2 并调用 `verify.py`。默认验证通过后退出并清理资源，编译、启动或验证失败时返回非零状态。
 
@@ -40,10 +40,10 @@ sudo bash examples/01-hello/run.sh
 sudo bash examples/01-hello/run.sh --keep
 ```
 
-验证通过后，脚本保持运行并打印抓包、ping 和重新验证命令，以及临时日志路径。在第二个终端执行打印的抓包命令，再在第三个终端执行 ping 命令。抓包参数 `-Q in` 选择主机接口的接收方向，观察由交换机返回的 ARP 请求。
+验证通过后，脚本保持运行并打印可直接复制的抓包、ping 和重新验证命令，以及临时日志路径。在第二个终端启动抓包，再在第三个终端执行 ping 命令。抓包参数 `-Q in` 选择主机接口的接收方向。
 
-抓包应看到 h1 发出的 ARP 请求返回 h1。h2 收不到该请求，h1 无法获得 `10.0.0.2` 的 MAC 地址，ping 停留在邻居解析阶段。观察结束后，先停止抓包，再在运行脚本的终端按 Ctrl+C。
+抓包应看到 h1 发出的 ARP 请求返回 h1，报文仍显示为 `Request who-has 10.0.0.2 tell 10.0.0.1`。因为 h2 收不到该请求，h1 无法解析邻居地址，ping 无应答。观察结束后，先停止抓包，再在运行脚本的终端按 Ctrl+C。
 
 正常结束、报错、SIGINT 或 SIGTERM 时，脚本只清理本次创建的资源。编译产物和日志所在临时目录也会删除，需要保留日志时应在退出前复制。
 
-实测版本：p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b`、Python `3.12.3`，运行环境为 Ubuntu 24.04 / WSL2。
+实测环境为 Ubuntu 24.04.5 / WSL2，使用 p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b` 和 Python `3.12.3`。
