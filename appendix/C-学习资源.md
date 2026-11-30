@@ -10,16 +10,16 @@
 | [PNA Specification](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html)                                                  | 0.7，工作草案       | 面向网卡的可编程块、接口与处理流程                  |
 | [BMv2 `simple_switch` 说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md) | 实测提交 `2bdd0b7b` | V1Model 元数据、丢弃、复制、重提交等目标行为        |
 
-上表列出本教程采用的规范版本，其他版本可从 [P4 规范目录](https://p4.org/specifications/)查找。记录实验环境时，分别写明语言规范版本、架构版本与 `p4c --version` 的输出。
+其他版本见 [P4 规范目录](https://p4.org/specifications/)。
 
 查阅顺序可以按问题来定：语法与类型看语言规范，元数据和报文路径看架构文档，具体支持范围看编译器及目标说明。遇到差异时，再用最小程序和报文测试核对实现。
 
 ## C.2 入门教程与练习
 
-- [p4lang/tutorials](https://github.com/p4lang/tutorials/tree/134fcfa1c9e40eccdc6ae8f835084273902e29de)：P4 社区维护的练习与讲义，采用 V1Model，可用于对照阅读。本节练习目录以提交 `134fcfa1` 为准。
-- [nsg-ethz/p4-learning](https://github.com/nsg-ethz/p4-learning/tree/0ddba187f207e24a8a614f5d1abf8bc11998c9d3)：ETH Zürich NSG 整理的 P4<sub>16</sub> 示例、练习和课件，部分材料来自 Advanced Topics in Communication Networks 课程。这里引用提交 `0ddba187`。
+- [p4lang/tutorials](https://github.com/p4lang/tutorials/tree/134fcfa1c9e40eccdc6ae8f835084273902e29de)：P4 社区维护的练习与讲义，采用 V1Model，可用于对照阅读。
+- [nsg-ethz/p4-learning](https://github.com/nsg-ethz/p4-learning/tree/0ddba187f207e24a8a614f5d1abf8bc11998c9d3)：ETH Zürich NSG 整理的 P4<sub>16</sub> 示例、练习和课件，部分材料来自 Advanced Topics in Communication Networks 课程。
 
-下表给出 `p4lang/tutorials` 的练习与本教程章节的对应关系。练习目录均位于上述版本的 `exercises/` 下，运行环境见上游仓库说明。
+下表给出 `p4lang/tutorials` 的练习与本教程章节的对应关系。练习目录均位于链接仓库的 `exercises/` 下，运行环境见仓库说明。
 
 | 练习目录                | 练习内容                                               | 对照本教程              |
 | ----------------------- | ------------------------------------------------------ | ----------------------- |

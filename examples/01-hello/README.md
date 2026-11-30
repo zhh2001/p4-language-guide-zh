@@ -45,5 +45,3 @@ sudo bash examples/01-hello/run.sh --keep
 抓包应看到 h1 发出的 ARP 请求返回 h1，报文仍显示为 `Request who-has 10.0.0.2 tell 10.0.0.1`。因为 h2 收不到该请求，h1 无法解析邻居地址，ping 无应答。观察结束后，先停止抓包，再在运行脚本的终端按 Ctrl+C。
 
 正常结束、报错、SIGINT 或 SIGTERM 时，脚本只清理本次创建的资源。编译产物和日志所在临时目录也会删除，需要保留日志时应在退出前复制。
-
-实测环境为 Ubuntu 24.04.5 / WSL2，使用 p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b` 和 Python `3.12.3`。

@@ -1,6 +1,6 @@
 # 09 · Deparser 反解析器
 
-本章介绍 `packet_out.emit` 如何把报头序列化为输出数据，以及它与有效位、未解析负载和校验和的关系。语言规则依据 P4<sub>16</sub> 规范 v1.2.5 第 16 节。本机验证使用 p4c 1.2.5.10 和 `simple_switch` 1.15.0。
+本章介绍 `packet_out.emit` 如何把报头序列化为输出数据，以及它与有效位、未解析负载和校验和的关系。
 
 前面的代码片段采用 9.6 节中的 Ethernet、VLAN 类型和 V1Model 接口。涉及 IPv4 等其他报头时，另行说明类型和适用范围。
 
@@ -36,7 +36,7 @@ control MyDeparser(packet_out packet, in headers hdr) {
 
 ## 9.3 `packet_out.emit` 的语义
 
-`core.p4` 中的 `packet_out` 接口如下：
+`core.p4` 声明了 `packet_out` 接口，输出规则见 [P4<sub>16</sub> v1.2.5 第 16 节](https://p4.org/wp-content/uploads/sites/53/2024/10/P4-16-spec-v1.2.5.html#sec-deparse)。
 
 ```p4
 extern packet_out {

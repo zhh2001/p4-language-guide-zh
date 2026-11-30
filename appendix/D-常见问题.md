@@ -1,8 +1,8 @@
 # 附录 D · 常见问题与调试技巧
 
-本附录按编译、交换机运行和控制接口分层排查。命令从仓库根目录执行，接口名、监听端口和 Python 解释器按实际拓扑替换。复核环境为 p4c `1.2.5.10`（`8b6de3c57`）、BMv2 `1.15.0-2bdd0b7b`。
+本附录按编译、交换机运行和控制接口分层排查。命令从仓库根目录执行，接口名、监听端口和 Python 解释器按实际拓扑替换。
 
-语言规则依据 P4<sub>16</sub> v1.2.5，控制协议依据 P4Runtime v1.4.1。下文使用 V1Model 的 `simple_switch` 和提供 P4Runtime 服务的 `simple_switch_grpc`。完整环境检查见[第 1 章](../docs/01-环境搭建.md)，流水线启动与控制器示例分别见[第 14 章](../docs/14-BMv2编译与运行.md)和[第 15 章](../docs/15-P4Runtime控制平面.md)。
+下文使用 V1Model 的 `simple_switch` 和提供 P4Runtime 服务的 `simple_switch_grpc`。完整环境检查见[第 1 章](../docs/01-环境搭建.md)，流水线启动与控制器示例分别见[第 14 章](../docs/14-BMv2编译与运行.md)和[第 15 章](../docs/15-P4Runtime控制平面.md)。
 
 ## D.1 编译期
 

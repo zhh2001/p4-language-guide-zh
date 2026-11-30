@@ -101,5 +101,3 @@ sudo bash examples/02-l2-switch/run.sh --keep
 - 按 VLAN 隔离广播域时，增加标签解析与有效性检查，将 VLAN 纳入匹配键，并为各 VLAN 配置多播组。
 
 若希望在复制前排除入端口，可以由控制平面配置不同的端口集合，再在 Ingress 按入端口选择对应多播组。复制后的 `egress_rid` 由节点的 RID 填写，在 Egress 中读取。
-
-实测环境：Ubuntu 24.04 / WSL2，p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b`、Python `3.12.3`。

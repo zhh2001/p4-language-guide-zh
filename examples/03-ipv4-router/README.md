@@ -114,5 +114,3 @@ sudo bash examples/03-ipv4-router/run.sh --keep
 - 扩展 TTL 超时处理时，生成或上送构造 ICMP Time Exceeded 所需的信息。控制器收发接口见[第 15 章](../../docs/15-P4Runtime控制平面.md)。
 - 实现动态邻居解析时，增加 ARP 请求、应答、表项更新和超时处理。
 - 增加第二台路由器时，h1→s1→s2→h2 经过三段链路、两台转发设备。应分别验证两个路由器的 TTL 递减及双向路由。
-
-实测环境：Ubuntu 24.04 / WSL2，p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b`、Python `3.12.3`。

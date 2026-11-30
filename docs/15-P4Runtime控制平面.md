@@ -2,9 +2,7 @@
 
 本章说明 P4Info、流水线配置、表项更新与 StreamChannel，并用 Python 完成两组实验：配置 L2 单播表，以及通过 PacketIn/PacketOut 中转报文、读取计数器。
 
-协议语义以 [P4Runtime 规范 v1.4.1](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)为准，目标实现的差异在相应小节说明。需要先运行仓库已有的控制客户端，可直接查看 [15.5.3 节的 ECMP 实验](#1553-运行仓库中的-ecmp-控制客户端)。
-
-实测使用 p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b`，服务端 `Capabilities` 报告 P4Runtime API `1.3.0`。
+需要先运行仓库已有的控制客户端，可直接查看 [15.5.3 节的 ECMP 实验](#1553-运行仓库中的-ecmp-控制客户端)。
 
 ## 15.1 P4Runtime 管理什么
 
@@ -90,6 +88,8 @@ Digest 携带 P4 程序选择的结构化数据，PacketIn 携带报文及其控
 | `GetForwardingPipelineConfig` | 按请求的响应类型获取 P4Info、设备配置及 cookie 等内容 |
 | `StreamChannel`               | 双向流式消息                                          |
 | `Capabilities`                | 查询服务端声明的 P4Runtime API 版本                   |
+
+RPC 接口见 [P4Runtime v1.4.1 规范](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)。实测 BMv2 `1.15.0-2bdd0b7b` 的 `Capabilities` 返回 API `1.3.0`。
 
 `WriteRequest` 默认使用 `CONTINUE_ON_ERROR`，一项失败后仍会处理其他更新。`ROLLBACK_ON_ERROR` 和 `DATAPLANE_ATOMIC` 需要目标支持，本机对这两种模式返回 `UNIMPLEMENTED`。有依赖的操作应分成有明确先后关系的请求，并检查前一步结果。
 

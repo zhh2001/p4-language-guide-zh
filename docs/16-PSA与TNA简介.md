@@ -2,7 +2,7 @@
 
 本章介绍 PSA、TNA、PNA 的处理模型，并通过 BMv2 双端口实验说明从 V1Model 迁移到 PSA 时需要处理的接口与报文语义。
 
-本章以 [PSA 1.2](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html) 和 [PNA 0.7](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html)为参考。PSA 实验使用 p4c `1.2.5.10`（`8b6de3c57`）和 BMv2 `1.15.0-2bdd0b7b`。TNA 部分核对公开接口与工具链说明，不包含 Tofino 硬件实测。
+PSA 和 PNA 的接口分别见 [PSA 1.2](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html) 和 [PNA 0.7](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html) 规范。TNA 部分采用公开的接口与工具链文档。
 
 ## 16.1 为什么要了解其他架构
 
@@ -38,7 +38,7 @@ Resubmit 重新处理本次 ingress parser 收到的原始报文字节，recircu
 
 PSA 为不同报文路径分别定义用户元数据参数。普通路径由 ingress deparser 的 `normal_meta` 传给 egress parser，克隆、resubmit、recirculate 使用各自参数。Deparser 按 `psa_normal`、`psa_clone_i2e` 等路径判断函数决定是否填写相应输出。
 
-本机 `p4c-bm2-psa` 在 deparser 中调用 `psa_normal` 并赋值 `normal_meta` 时会报 `unsupported`。16.6 节的可运行示例将这些路径元数据设为空结构。
+p4c `1.2.5.10` 的 BMv2 PSA 后端在 deparser 中调用 `psa_normal` 并赋值 `normal_meta` 时会报 `unsupported`。16.6 节的可运行示例将这些路径元数据设为空结构。
 
 ### 16.2.2 输入、输出元数据
 
@@ -265,11 +265,11 @@ p4c-bm2-psa --std p4-16 --Werror \
 build/p4-tools/bin/python -c 'import scapy; print(scapy.__version__)'
 ```
 
-虚拟环境按[第 1 章](01-环境搭建.md#133-python-解释器与依赖)准备。本次使用 Scapy `2.5.0`，BMv2 构建时需启用 `psa_switch` 目标。
+虚拟环境按[第 1 章](01-环境搭建.md#133-python-解释器与依赖)准备。BMv2 构建时需启用 `psa_switch` 目标。
 
 ### 16.6.3 用 PCAP 验证转发与丢弃
 
-将以下脚本保存为 `build/ch16/verify_pair.py`，使用上一步选定的 Python 运行。它通过 BMv2 的文件接口收发，可用普通用户运行。`--thrift-port 9096` 须为空闲端口，若冲突可修改该值。
+将以下脚本保存为 `build/ch16/verify_pair.py`，使用上一步选定的 Python 运行。脚本通过 BMv2 的文件接口收发，可用普通用户运行。实测的 `psa_switch`（BMv2 `1.15.0-2bdd0b7b`）在没有输出报文时生成空 PCAP 文件，脚本将其视为零帧。`--thrift-port 9096` 须为空闲端口，若冲突可修改该值。
 
 ```python
 from pathlib import Path
@@ -337,17 +337,17 @@ build/p4-tools/bin/python build/ch16/verify_pair.py
 | Linux 内核报文处理     | p4c 的 eBPF 后端及其支持的架构 | TC/XDP 位置、内核能力、加载器与 verifier 限制 |
 | DPDK 用户态处理        | `p4c-dpdk` 的 PSA/PNA 支持     | DPDK SWX 运行环境、后端特性与版本限制         |
 
-例如，本章所用 p4c 提交中的 [PSA/eBPF 实现](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/ebpf/psa/README.md)区分 TC 与 XDP 路径，XDP 路径尚不支持 recirculate、QoS 和 `CLONE_E2E`。[DPDK 后端文档](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/dpdk/README.md)列出了 PSA/PNA 输入及其实现限制，使用时按所需功能核对相应后端。
+p4c 的 [PSA/eBPF 实现](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/ebpf/psa/README.md)区分 TC 与 XDP 路径，链接中的 XDP 实现不支持 recirculate、QoS 和 `CLONE_E2E`。[DPDK 后端文档](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/dpdk/README.md)列出了 PSA/PNA 输入及其实现限制，使用时按所需功能核对相应后端。
 
 本教程保留 V1Model 作为主要实验架构。需要迁移时，除改写接口外，还应验证报文内容、状态访问、控制平面和资源使用是否符合目标要求。
 
 ## 16.8 资源指引
 
 - [PSA 1.2 规范](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html)：核对报文路径、元数据初值、extern 与固定功能块。
-- [p4c 的 BMv2 PSA 接口](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/bmv2/psa.p4)：对应本章实验所用编译器版本。
+- [p4c 的 BMv2 PSA 接口](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/bmv2/psa.p4)
 - [PNA 0.7 草案](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html)：阅读 NIC 路径、主机接口与加速器模型。
 - [p4c Tofino 后端](https://github.com/p4lang/p4c/tree/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino)：阅读公开架构接口、编译器实现和资源映射代码。
-- [Open P4Studio 项目说明（本章引用版本）](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md)：核对模型、驱动、示例和硬件部署的附加条件。
+- [Open P4Studio 项目说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md)：核对模型、驱动、示例和硬件部署的附加条件。
 
 ## 16.9 本章小结
 

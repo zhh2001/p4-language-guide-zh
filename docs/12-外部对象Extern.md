@@ -1,6 +1,6 @@
 # 12 · 外部对象 Extern
 
-本章依据 P4₁₆ 1.2.5 规范、[本机 `v1model.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/v1model.p4) 及 [BMv2 实现说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md)，讨论 extern 的接口、状态与调用约束。验证环境与第 11 章相同：p4c 1.2.5.10、`simple_switch` 1.15.0。
+本章讨论 V1Model extern 的接口、状态与调用约束。接口声明见 [p4c 的 `v1model.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/v1model.p4)。
 
 下文采用头文件默认的 `V1MODEL_VERSION=20180101`。报头名沿用 [11.7 节](./11-V1Model架构.md#117-完整示例固定-ipv4-路由实验)的 `hdr.ethernet`、`hdr.ipv4`，标准元数据名为 `sm`。除接口声明和明确标为全局的类型外，代码片段放在 Ingress 中。实例、动作和表位于声明区，调用语句位于 `apply` 或动作体中。
 

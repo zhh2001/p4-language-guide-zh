@@ -1,6 +1,6 @@
 # 11 · V1Model 架构详解
 
-本章依据 [p4c 的 `v1model.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/v1model.p4) 和 [BMv2 `simple_switch` 文档](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md)，说明处理块接口、标准元数据及特殊报文路径。本机验证使用 p4c 1.2.5.10 和 `simple_switch` 1.15.0。
+本章说明 V1Model 的处理块接口、标准元数据及特殊报文路径。接口与目标行为分别见 [p4c 的 `v1model.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/v1model.p4) 和 [BMv2 `simple_switch` 文档](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md)。
 
 下文摘录的接口声明用于对照参数，程序通过 `#include <v1model.p4>` 引入这些定义。涉及 `hdr`、`meta`、`sm` 的片段采用 11.7 节的命名，额外类型会在相应位置说明。
 

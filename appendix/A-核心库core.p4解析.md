@@ -2,7 +2,7 @@
 
 本附录按接口解释核心库的声明，说明类型约束、长度单位、解析错误和默认动作。
 
-语言语义以 P4₁₆ v1.2.5 为依据，接口与 p4c `1.2.5.10` 的 [`core.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/core.p4)核对。下文声明为接口摘录，完整程序通过包含核心库使用这些接口。
+下文声明与 [p4c 的 `core.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/core.p4) 对照，完整程序通过包含核心库使用这些接口。
 
 ## A.1 `core.p4` 是什么
 
