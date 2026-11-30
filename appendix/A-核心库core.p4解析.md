@@ -45,7 +45,7 @@ error {
 | `ParserTimeout`         | Parser 执行超过目标允许的时间限制                          |
 | `ParserInvalidArgument` | 解析操作的参数不满足实现要求，例如目标要求按字节对齐的长度 |
 
-定位变长提取错误时，应分别检查目的报头容量和输入报文的剩余数据量，对应 `HeaderTooShort` 与 `PacketTooShort`。
+可变长提取的多个条件同时不满足时，BMv2 报告最先失败的检查。对齐、剩余输入和报头容量的检查顺序及示例见 [6.6.2 节](../docs/06-Parser解析器.md#662-可变宽度-extracthdr-bits)。
 
 本教程的 p4c/BMv2 组合在 `select` 没有匹配分支且没有兜底分支时会结束解析，但 `parser_error` 仍为 `NoError`。需要记录 `NoMatch` 时，可按 [6.4.1 节](../docs/06-Parser解析器.md#641-select-表达式)显式添加兜底检查。普通报头栈下标另有规则，编译期已知的非法下标会在编译时被拒绝。
 

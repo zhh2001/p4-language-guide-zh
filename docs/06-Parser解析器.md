@@ -200,9 +200,19 @@ header Variable_h {
 }
 ```
 
-若 `hdr.variable` 为这个类型，`packet.extract(hdr.variable, 32w24)` 总共读取 `16 + 24 = 40` 位，而不是 24 位。
+若 `hdr.variable` 为这个类型，`packet.extract(hdr.variable, 32w24)` 总共读取 `16 + 24 = 40` 位。第二个参数为 0 时只读取 16 位的定长部分。提取成功后，报头变为有效，游标前进实际读取的位数。
 
-`error.HeaderTooShort` 表示提取长度超出声明容量，`error.PacketTooShort` 表示报文剩余数据不足。目标对长度或对齐方式有额外要求时，还可能报告 `error.ParserInvalidArgument`。
+规范允许目标要求可变字段按字节对齐。对齐检查之后，先检查剩余输入，再检查报头容量。
+
+对尚未提取的报头，BMv2 依次检查以下条件，任一检查失败即结束解析。
+
+1. `bits` 必须是 8 的倍数，否则报 `error.ParserInvalidArgument`。
+2. 输入剩余位数必须够读定长部分和 `bits` 位，否则报 `error.PacketTooShort`。
+3. `bits` 不能超过 `varbit` 的声明宽度，否则报 `error.HeaderTooShort`。
+
+例如，上例请求提取 72 位的可变部分，连同定长部分共需 11 字节。剩余 10 字节时报 `PacketTooShort`，有 11 字节时报 `HeaderTooShort`。检查失败时，本次提取不推进游标，尚未提取的目的报头保持无效，先前提取的其他报头仍有效。[BMv2 的可变长提取实现](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_sim/parser.cpp#L226-L249)
+
+同一报文中再次向同一报头提取时，BMv2 会把上次提取的可变字段长度也计入这次检查。实测上例先提取 8 位，再请求 64 位，即使剩余输入足够也会报 `HeaderTooShort`。需要提取两份数据时，可使用两个报头变量分别保存。
 
 IPv4 可以把固定的 20 字节部分与选项分成两个报头。以下片段假设 `hdr.ipv4` 是固定部分，`hdr.options` 包含一个 `varbit<320>` 字段，自定义错误已声明：
 
@@ -252,14 +262,14 @@ if (sm.parser_error != error.NoError) {
 
 这段判断只丢弃已记录解析错误的报文。要按 `select` 未匹配的结果丢包，先在 Parser 的兜底分支记录错误，见 [6.4.1 节](#641-select-表达式)。
 
-| 错误                    | 常见原因                                                        |
-| ----------------------- | --------------------------------------------------------------- |
-| `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文        |
-| `NoMatch`               | 规范规定的 `select` 未匹配错误，BMv2 中可通过 `verify` 显式记录 |
+| 错误                    | 常见原因                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文                                    |
+| `NoMatch`               | 规范规定的 `select` 未匹配错误，BMv2 中可通过 `verify` 显式记录                             |
 | `StackOutOfBounds`      | 规范定义的报头栈 `next`/`last` 越界，目标实测见 [5.9.2 节](./05-类型系统.md#592-操作与边界) |
-| `HeaderTooShort`        | 可变长提取超过报头声明容量                                      |
-| `ParserInvalidArgument` | 解析操作参数不满足目标要求                                      |
-| 用户声明的错误          | `verify` 条件失败                                               |
+| `HeaderTooShort`        | 可变长提取超过报头声明容量，见 [6.6.2 节](#662-可变宽度-extracthdr-bits)                    |
+| `ParserInvalidArgument` | 解析操作参数不满足目标要求                                                                  |
+| 用户声明的错误          | `verify` 条件失败                                                                           |
 
 V1Model 的 `verify_checksum` 通过 `checksum_error` 报告校验和检查结果，与 `parser_error` 分别处理。
 
