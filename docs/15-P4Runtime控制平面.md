@@ -93,7 +93,9 @@ RPC 接口见 [P4Runtime v1.4.1 规范](https://p4lang.github.io/p4runtime/spec/
 
 `WriteRequest` 默认使用 `CONTINUE_ON_ERROR`，一项失败后仍会处理其他更新。`ROLLBACK_ON_ERROR` 和 `DATAPLANE_ATOMIC` 需要目标支持，本机对这两种模式返回 `UNIMPLEMENTED`。有依赖的操作应分成有明确先后关系的请求，并检查前一步结果。
 
-具体实体和操作的支持情况需另行核对。本机 PI 对 `RegisterEntry`、`ValueSetEntry` 的读取返回 `UNIMPLEMENTED`，第 13 章的值集合实验使用 Thrift 接口。
+P4Runtime 通过 `ValueSetEntry` 的 `MODIFY` 整体替换成员，成员数受 P4Info 的 `size` 限制。见 [P4Runtime v1.4.1 第 9.6 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)。
+
+本机 BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`。修改 `ValueSetEntry` 时，RPC 外层为 `UNKNOWN`，更新详情中的状态为 `UNIMPLEMENTED`。因此[第 13 章的值集合实验](./13-注解与高级特性.md#1372-thrift-cli-配置与验证)用 Thrift 配置成员。批量错误的读取方法见 [15.9 节](#159-错误处理与常见陷阱)。
 
 ## 15.4 Python 客户端环境
 
