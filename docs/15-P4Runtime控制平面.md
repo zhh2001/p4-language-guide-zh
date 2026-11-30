@@ -47,7 +47,7 @@ P4Runtime 是控制数据平面对象的标准接口。P4Info 描述程序向控
 
 ### 15.2.3 TableEntry 与字节编码
 
-普通表项通过 `table_id`、匹配字段和必要的优先级标识自身，直接动作还携带 `action_id` 与各参数的 `param_id`。插入、修改和删除分别使用 `INSERT`、`MODIFY`、`DELETE`，修改或删除时按匹配条件定位表项。
+普通表项由 `table_id`、`match` 和 `priority` 定位，直接动作还携带 `action_id` 与各参数的 `param_id`。插入、修改和删除分别使用 `INSERT`、`MODIFY`、`DELETE`。调整优先级时，按原优先级删除表项，再以新优先级插入。
 
 匹配字段的格式也有约束：
 
