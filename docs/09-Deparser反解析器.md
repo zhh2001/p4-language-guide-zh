@@ -238,11 +238,25 @@ p4c-bm2-ss --std p4-16 --arch v1model -o deparser-demo.json deparser-demo.p4
 
 ## 9.7 Deparser 中能写哪些逻辑
 
-从语言上看，Deparser 是控制块，实际允许的语句由架构和目标进一步约束。对于本机 V1Model/BMv2，应使用直接、顺序的 `packet.emit(...)` 调用，参见 [BMv2 的 Deparser 限制](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md#restrictions-on-code-in-the-deparser-control)。
+本教程的 BMv2 后端在编译期确定 Deparser 的报头输出顺序。到运行时，`simple_switch` 按这个顺序检查各报头的有效位并输出。[p4c 的 BMv2 Deparser 转换代码](https://github.com/p4lang/p4c/blob/v1.2.5.17/backends/bmv2/common/deparser.cpp#L10-L82)
 
-本机 BMv2 后端拒绝 Deparser 中的运行时 `if`、表应用和包装了 `emit` 的动作调用。按有效位选择输出时，直接调用 `emit(hdr.vlan)` 即可，它会跳过无效报头。
+| 源码写法                                             | 在 Deparser 中的结果                   |
+| ---------------------------------------------------- | -------------------------------------- |
+| 顺序调用 `emit`，包括用 `{ }` 分组                   | 按调用顺序生成报头序列                 |
+| 能在编译期化简的 `if`/`switch`                       | 只保留所选分支中的调用                 |
+| 函数或子 Control 封装顺序 `emit`                     | 能内联成顺序调用时可以使用             |
+| 无条件 `return` 或 `exit`                            | 输出此前的有效报头，随后接上未解析负载 |
+| 运行时 `if`/`switch`、表应用、封装 `emit` 的动作调用 | `p4test` 可通过，BMv2 后端拒绝         |
 
-字段修改和条件处理应在合适的前置控制块完成，然后让有效位决定哪些报头输出。
+例如，可以在 `MyDeparser` 外定义下面的函数，在 `apply` 中调用 `emit_tag(packet, hdr.vlan);`。编译器会把函数体展开为 `emit` 调用。
+
+```p4
+void emit_tag(packet_out packet, in vlan_t tag) {
+    packet.emit(tag);
+}
+```
+
+`if (hdr.vlan.isValid())` 依赖当前报文。只需按有效位选择输出时，直接写 `packet.emit(hdr.vlan);`。如果是否输出还取决于其他字段，在 Ingress 或 Egress 中判断条件并设置有效位，同时更新对应的协议字段。9.6 节的 `push_vlan` 和 `pop_vlan` 使用了这种做法。
 
 ### 9.7.1 校验和的位置由架构规定
 

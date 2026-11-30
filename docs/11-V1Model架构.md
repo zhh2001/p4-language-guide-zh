@@ -109,7 +109,7 @@ control ComputeChecksum<H, M>(inout H hdr, inout M meta);
 control Deparser<H>(packet_out packet, in H hdr);
 ```
 
-`hdr` 为 `in` 参数，不能在这里修改报头。BMv2 要求使用顺序的 `emit` 调用，未解析负载由目标保留。
+`hdr` 为 `in` 参数，其字段和有效位均为只读。BMv2 在编译期确定输出顺序，运行时按有效位输出并保留未解析负载。支持的语句和调用形式见 [9.7 节](./09-Deparser反解析器.md#97-deparser-中能写哪些逻辑)。
 
 接口没有独立的用户元数据参数。需要把元数据传入报文时，应在前面的处理块中将选定值写入有效且已初始化的报头，再输出该报头，见 [9.9 节](./09-Deparser反解析器.md#99-哪些数据会出现在输出中)。
 
@@ -117,24 +117,24 @@ control Deparser<H>(packet_out packet, in H hdr);
 
 以下为本机头文件提供的字段。表中的“只读”是架构对字段的使用约定，程序应按此约定访问。整个结构体的参数方向仍是 `inout`，字段的访问规则还需结合其含义和有效阶段判断。
 
-| 字段                       | 类型/位宽 | 含义与使用位置                                             |
-| -------------------------- | ---------- | ---------------------------------------------------------- |
-| `ingress_port`             | `bit<9>`   | 普通入站报文的入端口，只读，特殊路径中的值见 11.8 节       |
-| `egress_spec`              | `bit<9>`   | Ingress 选择单播端口，Ingress/Egress 均可用丢包值标记丢弃 |
-| `egress_port`              | `bit<9>`   | 本次 Egress 的出端口，只读，由目标在 Egress 开始前设置     |
-| `instance_type`            | `bit<32>`  | 当前处理阶段的实例类型，只读，见 11.6 节                   |
-| `packet_length`            | `bit<32>`  | 当前报文实例的长度，单位为字节，只读                       |
-| `enq_timestamp`            | `bit<32>`  | 入队时间戳，Egress 读取                                    |
-| `enq_qdepth`               | `bit<19>`  | 入队时的队列深度，单位为报文数，Egress 读取                |
-| `deq_timedelta`            | `bit<32>`  | 排队时间，Egress 读取                                      |
-| `deq_qdepth`               | `bit<19>`  | 出队时的队列深度，单位为报文数，Egress 读取                |
-| `ingress_global_timestamp` | `bit<48>`  | 入站时间戳，只读                                           |
-| `egress_global_timestamp`  | `bit<48>`  | 开始 Egress 处理的时间戳，Egress 读取                      |
-| `mcast_grp`                | `bit<16>`  | Ingress 指定多播组，0 表示不请求多播                       |
-| `egress_rid`               | `bit<16>`  | 多播复制节点的 replication ID，Egress 读取                 |
-| `checksum_error`           | `bit<1>`   | 校验和验证失败时为 1，Ingress 读取                         |
-| `parser_error`             | `error`    | Parser 的错误结果，无错误时为 `error.NoError`              |
-| `priority`                 | `bit<3>`   | 入队时选择优先级队列                                       |
+| 字段                       | 类型/位宽 | 含义与使用位置                                            |
+| -------------------------- | --------- | --------------------------------------------------------- |
+| `ingress_port`             | `bit<9>`  | 普通入站报文的入端口，只读，特殊路径中的值见 11.8 节      |
+| `egress_spec`              | `bit<9>`  | Ingress 选择单播端口，Ingress/Egress 均可用丢包值标记丢弃 |
+| `egress_port`              | `bit<9>`  | 本次 Egress 的出端口，只读，由目标在 Egress 开始前设置    |
+| `instance_type`            | `bit<32>` | 当前处理阶段的实例类型，只读，见 11.6 节                  |
+| `packet_length`            | `bit<32>` | 当前报文实例的长度，单位为字节，只读                      |
+| `enq_timestamp`            | `bit<32>` | 入队时间戳，Egress 读取                                   |
+| `enq_qdepth`               | `bit<19>` | 入队时的队列深度，单位为报文数，Egress 读取               |
+| `deq_timedelta`            | `bit<32>` | 排队时间，Egress 读取                                     |
+| `deq_qdepth`               | `bit<19>` | 出队时的队列深度，单位为报文数，Egress 读取               |
+| `ingress_global_timestamp` | `bit<48>` | 入站时间戳，只读                                          |
+| `egress_global_timestamp`  | `bit<48>` | 开始 Egress 处理的时间戳，Egress 读取                     |
+| `mcast_grp`                | `bit<16>` | Ingress 指定多播组，0 表示不请求多播                      |
+| `egress_rid`               | `bit<16>` | 多播复制节点的 replication ID，Egress 读取                |
+| `checksum_error`           | `bit<1>`  | 校验和验证失败时为 1，Ingress 读取                        |
+| `parser_error`             | `error`   | Parser 的错误结果，无错误时为 `error.NoError`             |
+| `priority`                 | `bit<3>`  | 入队时选择优先级队列                                      |
 
 队列和时间戳字段通过头文件中的 `@alias` 对应到 BMv2 内部字段，程序通过 `v1model.p4` 使用这组映射。
 
@@ -299,9 +299,9 @@ Egress 结束时先处理克隆，再判断原副本是否丢弃。未丢弃且�
 | 1   | `INGRESS_CLONE` | I2E 克隆副本进入 Egress                            |
 | 2   | `EGRESS_CLONE`  | E2E 克隆副本进入 Egress                            |
 | 3   | `COALESCED`     | 源码中定义的枚举值，本章所述路径不使用             |
-| 4   | `RECIRC`        | 重循环报文再次进入 Parser/Ingress                 |
+| 4   | `RECIRC`        | 重循环报文再次进入 Parser/Ingress                  |
 | 5   | `REPLICATION`   | Ingress 多播复制后的 Egress 副本                   |
-| 6   | `RESUBMIT`      | 重提交报文再次进入 Parser/Ingress                 |
+| 6   | `RESUBMIT`      | 重提交报文再次进入 Parser/Ingress                  |
 
 这些名称来自目标的 C++ 枚举。P4 程序需要比较实例类型时，应按表中的数值声明所用常量。
 
@@ -446,13 +446,13 @@ p4c-bm2-ss --std p4-16 --arch v1model -o v1model-demo.json v1model-demo.p4
 
 需要运行双向路由实验时，可使用仓库的 [IPv4 路由示例](../examples/03-ipv4-router/README.md)。其脚本编译示例目录中的 `router.p4`，再通过 Thrift 分别配置路由、下一跳 MAC 和出端口 MAC，命令及参数以该示例的 README 为准。
 
-| 输入条件                                            | 预期结果                                     |
-| --------------------------------------------------- | -------------------------------------------- |
-| 有效报文、TTL 大于 1、命中固定前缀                  | 输出端口 2，TTL 减 1，MAC 与 IPv4 校验和更新 |
+| 输入条件                                           | 预期结果                                     |
+| -------------------------------------------------- | -------------------------------------------- |
+| 有效报文、TTL 大于 1、命中固定前缀                 | 输出端口 2，TTL 减 1，MAC 与 IPv4 校验和更新 |
 | Ethernet/IPv4 被截断，或 IPv4 版本、长度不符合检查 | 丢弃                                         |
-| IPv4 校验和错误                                     | 丢弃                                         |
-| TTL 为 0 或 1                                       | 丢弃                                         |
-| 路由未命中、非 IPv4、VLAN 或 IPv4 选项              | 丢弃                                         |
+| IPv4 校验和错误                                    | 丢弃                                         |
+| TTL 为 0 或 1                                      | 丢弃                                         |
+| 路由未命中、非 IPv4、VLAN 或 IPv4 选项             | 丢弃                                         |
 
 示例使用静态 MAC 地址和固定路由，实验时应按拓扑配置端口。BMv2 保留未解析部分，实际输入中位于 IPv4 数据报之后的 Ethernet 填充也会随报文输出。
 
@@ -462,11 +462,11 @@ p4c-bm2-ss --std p4-16 --arch v1model -o v1model-demo.json v1model-demo.p4
 
 | 项目                 | 应如何理解                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| 六个顶层块           | Package 接口固定，Ingress/Egress 内可组织子 Control 和多张表                                        |
+| 六个顶层块           | Package 接口固定，Ingress/Egress 内可组织子 Control 和多张表                                         |
 | 校验和位宽           | 接口为 `bit<X>`，本机已验证 `bit<32>` 配合 `crc32`                                                   |
 | 端口号               | 本机元数据为 9 位，可编码 0~511，可用输出端口取决于丢包值和接口绑定配置。本机文件端口 300 已验证可用 |
 | Parser 长度接口      | 本机后端不支持 `packet_in.length()`，11.7 节使用普通入站路径的 `sm.packet_length`                    |
-| 校验和与 Deparser 块 | 校验和块仅支持对应的校验和调用、块语句和 `return`，Deparser 使用顺序的 `emit` 调用                   |
+| 校验和与 Deparser 块 | 校验和块仅支持对应的校验和调用、块语句和 `return`，Deparser 的报头输出顺序在编译期确定               |
 | 性能与资源           | BMv2 用于软件功能验证，迁移到硬件时另行核对流水线阶段、存储资源和吞吐量                              |
 
 需要跨克隆、重提交或重循环保存原始入端口等信息时，应在首次 Ingress 中将其写入用户元数据，并用 `@field_list` 标记。本机重提交和重循环路径会重置标准元数据，`ingress_port` 在再次进入 Parser 时为 0，原始物理入端口应从保留的用户元数据读取。
