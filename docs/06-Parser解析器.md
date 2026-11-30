@@ -131,6 +131,28 @@ transition select(hdr.ipv4.ihl, hdr.ipv4.protocol) {
 
 元组中的每一项都须与对应字段匹配。若把 `(4w5, _)` 放在 `(4w5, 8w6)` 之前，输入 `(5, 6)` 会先走 `(4w5, _)` 的分支。实际解析 TCP/UDP 前还应处理 IPv4 选项和分片。非首片不能仅凭 `protocol` 字段就把当前负载当作传输层报头。
 
+多键 `select` 同时使用报文字段和编译期常量时，p4c 的 BMv2 后端可能把常量以 `hexstr` 形式留在 JSON 的 `transition_key` 中，`simple_switch` 加载时会报 `Invalid entry in parse state key`。构造参数绑定的值、`const` 常量和字面量都能触发这个问题。匹配标签中的常量可以正常使用。[BMv2 对选择键的加载检查](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_sim/P4Objects.cpp#L1155-L1199)
+
+把构造条件放在单独的状态中，下一状态再匹配报文字段。以 [第 9.6 节的 VLAN 示例](./09-Deparser反解析器.md#96-完整示例增加或移除最外层-vlan)为例，在 `MyParser` 的运行时参数后加上 `(bool parse_tag = true)`，并用下面两个状态替换原有的 `start`。
+
+```p4
+state start {
+    packet.extract(hdr.ethernet);
+    transition select(parse_tag) {
+        true: check_ether_type;
+        default: accept;
+    }
+}
+state check_ether_type {
+    transition select(hdr.ethernet.etherType) {
+        0x8100: parse_vlan;
+        default: accept;
+    }
+}
+```
+
+`MyParser()` 按默认值检查 EtherType，`MyParser(parse_tag = false)` 则在提取 Ethernet 后直接转到 `accept`。
+
 ## 6.5 标签集合的语法
 
 ### 6.5.1 单元素
