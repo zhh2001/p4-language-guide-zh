@@ -56,11 +56,11 @@ P4Runtime 是控制数据平面对象的标准接口。P4Info 描述程序向控
 | `exact`             | 提供匹配值                                               |
 | `lpm`               | 提供值与前缀长度，前缀以外的位须为 0，全通配时省略该字段 |
 | `ternary`           | 值在掩码为 0 的位置也须为 0，全通配时省略该字段          |
-| `range`、`optional` | 按各自消息格式表示范围或精确值，通配按规范省略字段       |
+| `range`、`optional` | 按匹配种类填写范围或精确值，全通配时省略该字段           |
 
 表含 `ternary`、`range` 或 `optional` 键时，普通表项需要正整数 `priority`，数值较大者优先。仅有 `exact`/`lpm` 键时为 0。默认表项设 `is_default_action = true`，匹配列表为空、优先级为 0，可修改的默认动作通过 `MODIFY` 更新。两种接口的优先级方向见 [8.8.1 节](./08-匹配动作表.md#881-控制平面接口的数值方向)。
 
-对本章的 `bit<W>`，先检查数值在声明位宽内，再按大端序编码。规范的 canonical bytestring 采用能表示该数值的最短非空字节串，9 位端口值 1 编码为 `b"\x01"`，0 编码为 `b"\x00"`，接收方也应接受数值等价的前导零扩展。规范要求以 `OUT_OF_RANGE` 拒绝空串和超出位宽的数值。本机 PI 会将动作参数中的空字节串解码为 0，超位宽参数则返回 `INVALID_ARGUMENT`，客户端仍按规范编码。
+对本章的 `bit<W>`，先检查数值是否在声明位宽内，再按大端序编码。P4Runtime 的 canonical bytestring 使用能表示该数值的最短非空字节串。9 位端口值 1 编码为 `b"\x01"`，0 编码为 `b"\x00"`。接收方应接受数值等价的前导零扩展，并以 `OUT_OF_RANGE` 拒绝空串和超出位宽的数值。本机 PI 实测将动作参数中的空字节串解码为 0，超位宽参数则返回 `INVALID_ARGUMENT`。本章客户端发送 canonical 编码。
 
 ### 15.2.4 StreamChannel
 
@@ -494,7 +494,7 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 
 ## 15.8 多控制器与主备
 
-规范按 `(device_id, role)` 分别仲裁。`election_id` 是 128 位无符号数，先比较 `high` 再比较 `low`，由控制系统协调分配。
+服务端按 `(device_id, role)` 分组仲裁。`election_id` 是 128 位无符号数，先比较 `high` 再比较 `low`，由控制系统协调分配。
 
 以 v1.4.1 为准，服务端记录该设备、该 role 已见过的最高选举 ID。新主控的 ID 需要不低于该历史值，同一设备、同一 role 的不同活跃连接也须使用不同的选举 ID。主控断开后，较低 ID 的备份仍需更新选举 ID 才能接管。
 
@@ -503,7 +503,7 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 | 仲裁响应 `status.code = OK`   | 本连接获得主控身份，继续监听后续变化                 |
 | 仲裁响应 `ALREADY_EXISTS`     | 已有其他主控，本连接为备份                           |
 | 仲裁响应 `NOT_FOUND`          | 当前没有主控                                         |
-| 非主控发 `Write` 或设置流水线 | 规范要求返回 `PERMISSION_DENIED`                     |
+| 非主控发 `Write` 或设置流水线 | 应返回 `PERMISSION_DENIED`                           |
 | 备份读取状态                  | 读请求不携带 election ID，仍须满足角色和访问权限要求 |
 
 本机 PI 在主控断开后会将仍连接的较低 ID 客户端提升为主控，与上述历史最高值规则不同。实测中，备份仲裁响应为 `ALREADY_EXISTS`，备份写请求被拒绝时为 `PERMISSION_DENIED`，两者分别表示仲裁结果与写权限。

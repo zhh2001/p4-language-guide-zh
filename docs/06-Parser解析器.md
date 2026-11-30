@@ -64,7 +64,7 @@ parser MyParser(packet_in packet,
 
 `packet_in` 由架构提供，不能由用户自行实例化。`hdr` 是 `out` 参数，调用开始时其中的报头有效位被初始化为无效，普通元数据字段并不因此自动清零。参数方向规则见 [4.8 节](./04-语法基础.md#48-参数方向修饰符)。
 
-规范 v1.2.5 区分 Parser 类型声明和带状态体的 Parser 实现：类型声明可以带类型参数，实现声明不允许泛型。例如，架构中的 `parser Parser<H, M>(...);` 声明的是类型接口。本机 p4c 还接受部分泛型实现，超出了上述版本的规定。
+在 P4<sub>16</sub> v1.2.5 中，Parser 类型声明可以带类型参数，带状态体的 Parser 实现须使用具体类型。架构中的 `parser Parser<H, M>(...);` 是类型声明。本机 p4c 也接受部分泛型实现。
 
 ## 6.4 `transition` 语句
 
@@ -79,7 +79,7 @@ state parse_next {
 }
 ```
 
-按规范，省略状态末尾的转移等价于 `transition reject;`，该转移只结束解析。`verify` 失败时还会记录指定的错误。
+省略状态末尾的转移等价于 `transition reject;`，该转移只结束解析。`verify` 失败时还会记录指定的错误。
 
 p4c 的 BMv2 后端对转到 `reject` 的写法给出警告，仍生成 JSON。实测显式写 `transition reject;` 或省略状态末尾转移时，Ingress 读到的 `parser_error` 都是 `NoError`。需要记录错误时，可用 `verify(false, 错误名)`。实测环境见 [1.2 节](./01-环境搭建.md#12-本章的验证环境)。
 
@@ -107,11 +107,11 @@ transition select(hdr.ethernet.etherType) {
 }
 ```
 
-冒号左边是匹配集合，右边是目的状态。规范规定按源码顺序检查标签，第一个匹配的标签决定转移。
+冒号左边是匹配集合，右边是目的状态。P4<sub>16</sub> 的 `select` 按源码顺序检查标签，第一个匹配的标签决定转移。
 
 例如，`bit<8>` 输入 `0x2A` 同时匹配精确值 `8w0x2A`、掩码 `8w0x0A &&& 8w0x0F` 和区间 `8w0x28 .. 8w0x2C`。调换这三个标签的顺序，就能改变该输入的去向。
 
-所有标签均不匹配时，规范规定 Parser 以 `error.NoMatch` 失败。
+所有标签均不匹配时，Parser 应以 `error.NoMatch` 结束解析。
 
 在同一 BMv2 环境中，其他标签都未匹配时，省略兜底分支或使用 `default: reject`，Ingress 都会读到 `NoError`。如果未匹配应当报错，让 `default` 转到上例的 `unsupported_type`，或用 `verify(false, error.NoMatch)` 记录标准错误。如果按策略接受其他类型，直接写 `default: accept`。
 
@@ -204,7 +204,7 @@ header Variable_h {
 
 若 `hdr.variable` 为这个类型，`packet.extract(hdr.variable, 32w24)` 总共读取 `16 + 24 = 40` 位。第二个参数为 0 时只读取 16 位的定长部分。提取成功后，报头变为有效，游标前进实际读取的位数。
 
-规范允许目标要求可变字段按字节对齐。对齐检查之后，先检查剩余输入，再检查报头容量。
+目标可要求可变字段按字节对齐。对齐检查通过后，先检查剩余输入，再检查报头容量。
 
 对尚未提取的报头，BMv2 依次检查以下条件，任一检查失败即结束解析。
 
@@ -267,8 +267,8 @@ if (sm.parser_error != error.NoError) {
 | 错误                    | 常见原因                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------- |
 | `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文                                    |
-| `NoMatch`               | 规范规定的 `select` 未匹配错误，BMv2 中可通过 `verify` 显式记录                             |
-| `StackOutOfBounds`      | 规范定义的报头栈 `next`/`last` 越界，目标实测见 [5.9.2 节](./05-类型系统.md#592-操作与边界) |
+| `NoMatch`               | `select` 未匹配时应报告的错误，BMv2 中可通过 `verify` 显式记录                             |
+| `StackOutOfBounds`      | 报头栈 `next`/`last` 越界，BMv2 的行为见 [5.9.2 节](./05-类型系统.md#592-操作与边界)        |
 | `HeaderTooShort`        | 可变长提取超过报头声明容量，见 [6.6.2 节](#662-可变宽度-extracthdr-bits)                    |
 | `ParserInvalidArgument` | 解析操作参数不满足目标要求                                                                  |
 | 用户声明的错误          | `verify` 条件失败                                                                           |
@@ -431,7 +431,7 @@ parser CountBytes(packet_in packet, out bit<8> count) {
 | 调用表、Control 或动作 | 不能在 Parser 中调用                                    |
 | `return`、`exit`       | 不能在 Parser 中使用                                    |
 | 赋值、整数运算、`if`   | 语言允许，具体运算和复杂度受目标限制                    |
-| 普通 `switch`          | 本章采用的规范不允许用于 Parser，应使用状态转移选择分支 |
+| 普通 `switch`          | P4<sub>16</sub> v1.2.5 中用于 Control，Parser 通过状态转移选择分支 |
 | 调用 extern 或函数     | 须符合语言调用规则，以及目标对该接口的限制              |
 
 ## 6.14 完整示例：Ethernet、单层 VLAN 与 IPv4 选项

@@ -36,7 +36,7 @@ control MyDeparser(packet_out packet, in headers hdr) {
 
 ## 9.3 `packet_out.emit` 的语义
 
-`core.p4` 声明了 `packet_out` 接口，输出规则见 [P4<sub>16</sub> v1.2.5 第 16 节](https://p4.org/wp-content/uploads/sites/53/2024/10/P4-16-spec-v1.2.5.html#sec-deparse)。
+`core.p4` 声明了 `packet_out` 接口。
 
 ```p4
 extern packet_out {
@@ -248,7 +248,7 @@ p4c-bm2-ss --std p4-16 --arch v1model -o deparser-demo.json deparser-demo.p4
 
 ### 9.7.1 校验和的位置由架构规定
 
-V1Model 提供独立的 `VerifyChecksum` 和 `ComputeChecksum`，`update_checksum` 在 `ComputeChecksum` 中调用。PSA 通过 `InternetChecksum` 等 extern 提供校验和功能，规范示例在 Parser 验证、在 Deparser 更新。参见 [PSA 1.2 的 InternetChecksum 示例](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html#sec-checksum-examples)。
+V1Model 提供独立的 `VerifyChecksum` 和 `ComputeChecksum`，`update_checksum` 在 `ComputeChecksum` 中调用。PSA 通过 `InternetChecksum` 等 extern 提供校验和功能。PSA 的示例在 Parser 验证校验和，在 Deparser 更新校验和。[PSA 1.2 的 InternetChecksum 示例](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html#sec-checksum-examples)
 
 下面采用 [第 6 章](./06-Parser解析器.md)的 `ipv4_t` 字段名，重算有效且 IHL 为 5 的 IPv4 固定报头校验和，可替换该章完整程序中的 `MyComputeChecksum`：
 
