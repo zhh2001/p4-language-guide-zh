@@ -181,7 +181,7 @@ extern void update_checksum<T, O>(in bool condition, in T data,
 
 按接口约束，`data` 是由 `bit<W>`、`int<W>` 或 `varbit<W>` 字段组成的元组，总位宽须为校验和值位宽的整数倍，校验和字段为 `bit<X>`。算法参数须为编译期常量，算法与位宽的组合须符合目标支持范围。
 
-IPv4 固定报头使用 `csum16`，参与计算的数据按报头顺序排列，并排除原 `hdrChecksum` 字段，完整代码见 11.7 节。IHL 大于 5 时，还需将选项纳入计算。
+IPv4 固定报头使用 `csum16`，参与计算的数据按报头顺序排列，并排除原 `hdrChecksum` 字段，完整代码见 11.7 节。带选项的 IPv4 报头见[第 9.7.1 节](./09-Deparser反解析器.md#971-校验和的处理位置)。
 
 带 `_with_payload` 后缀的接口会再纳入 Parser 未解析的字节，其覆盖范围由 Parser 消耗的字节数决定。计算 TCP/UDP 校验和时，需要安排伪首部和传输层字段，并核对未解析部分是否包含协议长度以外的填充。
 

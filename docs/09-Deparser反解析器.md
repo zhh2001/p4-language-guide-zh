@@ -258,11 +258,13 @@ void emit_tag(packet_out packet, in vlan_t tag) {
 
 `if (hdr.vlan.isValid())` 依赖当前报文。只需按有效位选择输出时，直接写 `packet.emit(hdr.vlan);`。如果是否输出还取决于其他字段，在 Ingress 或 Egress 中判断条件并设置有效位，同时更新对应的协议字段。9.6 节的 `push_vlan` 和 `pop_vlan` 使用了这种做法。
 
-### 9.7.1 校验和的位置由架构规定
+### 9.7.1 校验和的处理位置
 
-V1Model 提供独立的 `VerifyChecksum` 和 `ComputeChecksum`，`update_checksum` 在 `ComputeChecksum` 中调用。PSA 通过 `InternetChecksum` 等 extern 提供校验和功能。PSA 的示例在 Parser 验证校验和，在 Deparser 更新校验和。[PSA 1.2 的 InternetChecksum 示例](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html#sec-checksum-examples)
+V1Model 在 `VerifyChecksum` 中调用 `verify_checksum`，在 `ComputeChecksum` 中调用 `update_checksum`。各自的 `_with_payload` 版本也放在对应的块中。BMv2 在 Egress 处理完成后、Deparser 序列化前更新校验和。需要按报文决定是否计算时，将条件作为第一个实参传入。校验和块内的运行时 `if` 会被 BMv2 后端拒绝。[V1Model 的校验和接口](https://raw.githubusercontent.com/p4lang/p4c/v1.2.5.17/p4include/v1model.p4)
 
-下面采用 [第 6 章](./06-Parser解析器.md)的 `ipv4_t` 字段名，重算有效且 IHL 为 5 的 IPv4 固定报头校验和，可替换该章完整程序中的 `MyComputeChecksum`：
+PSA 的 `InternetChecksum` 可用于 Parser 和 Deparser。PSA 的 IPv4 示例在 Ingress Parser 验证校验和，在 Egress Deparser 写回校验和后输出报头。[PSA 1.2 的 InternetChecksum 示例](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html#sec-checksum-examples)
+
+第 6 章的完整示例可换用下面的 `MyComputeChecksum`，重算无选项 IPv4 报头的校验和。[第 6 章完整示例](./06-Parser解析器.md#614-完整示例ethernet单层-vlan-与-ipv4-选项)
 
 ```p4
 control MyComputeChecksum(inout headers hdr, inout metadata meta) {
@@ -280,9 +282,11 @@ control MyComputeChecksum(inout headers hdr, inout metadata meta) {
 }
 ```
 
-待计算字段按 IPv4 报头顺序排列，原 `hdrChecksum` 不加入数据元组。本片段在 IHL 大于 5 时跳过更新。带选项的 IPv4 报头需要将选项及报头内填充一并纳入校验范围。
+数据元组按 IPv4 报头顺序排列，省略原 `hdrChecksum`。条件为假时，该字段保留原值。例如，IHL 大于 5 的报文若在 Egress 被递减 TTL，这条调用会保留旧校验和。
 
-修改 TTL、IP 地址或传输层字段后，应按协议和架构更新相应校验和。TCP/UDP 还需要按各自的校验范围构造数据，IPv4 报头元组仅用于 IP 报头校验和。
+第 6 章的 Parser 将 IPv4 选项及报头内填充提取到 `hdr.options.data`。要覆盖带选项的报头，保留原调用，再增加一条 `update_checksum`，条件用 `hdr.ipv4.isValid() && hdr.options.isValid()`，并在数据元组末尾追加 `hdr.options.data`。BMv2 按该字段的实际长度计算。
+
+IPv4 报头校验和只覆盖 IHL 指定的报头。`update_checksum_with_payload` 还会纳入 Parser 未消耗的字节，例如 IP 负载和帧尾的 Ethernet 填充。[RFC 791 第 3.1 节](https://www.rfc-editor.org/rfc/rfc791)
 
 ## 9.8 位宽、字节对齐与 `varbit`
 
