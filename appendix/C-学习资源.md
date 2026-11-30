@@ -16,10 +16,10 @@
 
 ## C.2 入门教程与练习
 
-- [p4lang/tutorials](https://github.com/p4lang/tutorials/tree/134fcfa1c9e40eccdc6ae8f835084273902e29de)：P4 社区维护的练习与讲义，采用 V1Model，适合配合本教程的 BMv2 环境学习。本节练习目录以提交 `134fcfa1` 为准。
-- [nsg-ethz/p4-learning](https://github.com/nsg-ethz/p4-learning/tree/0ddba187f207e24a8a614f5d1abf8bc11998c9d3)：ETH Zürich NSG 整理的 P4<sub>16</sub> 示例、练习和课件，部分材料来自 Advanced Topics in Communication Networks 课程，配套 P4-Utils 组织实验。这里引用提交 `0ddba187`，环境要求见该版本的 README。
+- [p4lang/tutorials](https://github.com/p4lang/tutorials/tree/134fcfa1c9e40eccdc6ae8f835084273902e29de)：P4 社区维护的练习与讲义，采用 V1Model，可用于对照阅读。本节练习目录以提交 `134fcfa1` 为准。
+- [nsg-ethz/p4-learning](https://github.com/nsg-ethz/p4-learning/tree/0ddba187f207e24a8a614f5d1abf8bc11998c9d3)：ETH Zürich NSG 整理的 P4<sub>16</sub> 示例、练习和课件，部分材料来自 Advanced Topics in Communication Networks 课程。这里引用提交 `0ddba187`。
 
-完成本仓库的报文反射和 IPv4 路由实验后，可按以下顺序做 `p4lang/tutorials` 的练习。目录均位于上述版本的 `exercises/` 下：
+下表给出 `p4lang/tutorials` 的练习与本教程章节的对应关系。练习目录均位于上述版本的 `exercises/` 下，运行环境见上游仓库说明。
 
 | 练习目录                | 练习内容                                               | 对照本教程              |
 | ----------------------- | ------------------------------------------------------ | ----------------------- |
@@ -28,7 +28,7 @@
 | `p4runtime`             | 用控制程序配置流水线与表项                             | 第 15 章                |
 | `mri`                   | Multi-Hop Route Inspection，记录经过的交换机和队列信息 | 报头栈、元数据及遥测    |
 
-`mri` 用报头栈记录逐跳信息，是简化的 INT 教学练习。INT 的格式定义与采集机制见 [C.3 节](#c3-论文与阅读重点)列出的规范目录。使用已有环境时，可按[第 1 章](../docs/01-环境搭建.md)的方法检查编译器、目标程序及 Python 依赖。
+`mri` 用报头栈记录逐跳信息，是简化的 INT 教学练习。INT 的格式定义与采集机制见 [C.3 节](#c3-论文与阅读重点)列出的规范目录。使用本教程的工具链进行拓扑实验时，可练习 [P4Net 的 L3 转发和 Packet I/O 示例](https://zhh2001.github.io/p4net/examples/)。
 
 ## C.3 论文与阅读重点
 
@@ -63,8 +63,8 @@ INT 的报文格式、采集指令与报告机制可查阅 [p4-applications 的�
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [p4lang/p4c](https://github.com/p4lang/p4c)                           | P4 编译器前端与多个目标后端。实际可用的后端取决于构建配置与依赖                  |
 | [p4lang/behavioral-model](https://github.com/p4lang/behavioral-model) | BMv2 软件报文处理框架，包括 `simple_switch` 等目标，用于观察和验证报文处理行为   |
-| [jafingerhut/p4-guide](https://github.com/jafingerhut/p4-guide)       | 安装说明、排错记录与示例。安装脚本的系统版本要求见其 `bin` 目录说明              |
-| [nsg-ethz/p4-utils](https://github.com/nsg-ethz/p4-utils)             | 基于 Mininet 组织 P4 拓扑、启动交换机并操作控制接口，供 `p4-learning` 等项目使用 |
+| [jafingerhut/p4-guide](https://github.com/jafingerhut/p4-guide)       | P4 工具链排错记录、示例程序及其运行说明                                          |
+| [zhh2001/p4net](https://github.com/zhh2001/p4net)                    | 创建 Linux 实验拓扑、启动 BMv2，并在交互终端通过 P4Runtime 配置交换机            |
 
 ### 控制平面与测试
 

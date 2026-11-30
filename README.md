@@ -14,7 +14,7 @@
 sudo bash examples/check-env.sh
 ```
 
-自检脚本编译 Hello P4，再发送一帧报文，检查 BMv2 是否从入端口原样返回。结束时会清理本次创建的资源。随后可按需检查 [Mininet 基础网络](./docs/01-环境搭建.md#144-验证-mininet-基础网络)或准备 [P4Runtime 客户端环境](./docs/15-P4Runtime控制平面.md#154-python-客户端环境)。
+自检脚本编译 Hello P4，再发送一帧报文，检查 BMv2 是否从入端口原样返回。结束时会清理本次创建的资源。随后可按需检查 [P4Net 基础网络](./docs/01-环境搭建.md#144-验证-p4net-基础网络)或准备 [P4Runtime 客户端环境](./docs/15-P4Runtime控制平面.md#154-python-客户端环境)。
 
 学习时可以把阅读和实验穿插起来：
 
@@ -23,7 +23,7 @@ sudo bash examples/check-env.sh
 3. 读第 10~13 章，结合 IPv4 路由、ACL 和 ECMP 示例，区分语言规则、架构接口与目标行为。
 4. 读第 14~16 章，练习编译、配置与调试，再了解 P4Runtime 和其他架构。ECMP 示例提供 Thrift 与 P4Runtime 两种配置方式，可作对照。
 
-Mininet、P4Runtime 和 INT 的相关笔记收在[个人站的 SDN 专栏](https://zhh2001.github.io/sdn/)。
+P4Runtime 和 INT 的相关笔记收在[个人站的 SDN 专栏](https://zhh2001.github.io/sdn/)。
 
 ## 章节目录
 
@@ -73,7 +73,7 @@ Mininet、P4Runtime 和 INT 的相关笔记收在[个人站的 SDN 专栏](https
 
 ## 配套实验
 
-五个编号示例使用 V1Model 与 BMv2，由各自的 `run.sh` 完成编译、网络创建和验证。脚本直接使用 Linux network namespace 与 veth，按各例需要配置表项或多播组，默认验证结束后清理资源。用 Mininet 管理拓扑的方法见 [14.4.2 节](./docs/14-BMv2编译与运行.md#1442-用-mininet-管理同一拓扑)。
+五个编号示例使用 V1Model 与 BMv2，由各自的 `run.sh` 完成编译、网络创建和验证。脚本直接使用 Linux network namespace 与 veth，按各例需要配置表项或多播组，默认验证结束后清理资源。用 P4Net 管理拓扑的方法见 [14.4.2 节](./docs/14-BMv2编译与运行.md#1442-用-p4net-管理同一拓扑)。
 
 | 示例                                                      | 实验内容                                            |
 | --------------------------------------------------------- | --------------------------------------------------- |
@@ -89,7 +89,7 @@ Hello P4 逐字节比较从同一端口返回的帧，ECMP 检查报文是否到
 
 ## 工具与环境
 
-本仓库的实验记录基于 Ubuntu 24.04 / WSL2、p4c `1.2.5.10`、BMv2 `1.15.0-2bdd0b7b` 和 Python `3.12.3`。准备环境时可按[第 1 章](./docs/01-环境搭建.md)核对实际工具版本、Python 依赖和自检结果。
+[第 1 章](./docs/01-环境搭建.md)给出 Ubuntu 24.04 的工具链安装步骤，实测使用 p4c `1.2.5.17`、BMv2 `1.15.8`、Python `3.12.3` 和 P4Net `1.12.0`。各章记录对应实验所用的工具版本。
 
 | 工具                                 | 在教程中的用途                                   |
 | ------------------------------------ | ------------------------------------------------ |
@@ -98,7 +98,7 @@ Hello P4 逐字节比较从同一端口返回的帧，ECMP 检查报文是否到
 | `simple_switch`、`simple_switch_CLI` | 运行 V1Model 程序，通过 Thrift 配置表项和多播组  |
 | `simple_switch_grpc`、Python 客户端  | P4Runtime 配置、表项读写与 Packet I/O 实验       |
 | `ip`、`ping`、`tcpdump`              | 创建网络、检查连通性和抓包                       |
-| Mininet                              | 第 1 章的独立自检和第 14 章的拓扑实验            |
+| P4Net                                | 第 1 章的两主机自检和第 14 章的交互式拓扑实验    |
 
 ## 参与修改
 

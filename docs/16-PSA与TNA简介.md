@@ -262,14 +262,14 @@ PSA_Switch(ip, PacketReplicationEngine(), ep, BufferingQueueingEngine()) main;
 command -v p4c-bm2-psa psa_switch
 p4c-bm2-psa --std p4-16 --Werror \
   -o build/ch16/psa_pair.json build/ch16/psa_pair.p4
-python3 -c 'import scapy; print(scapy.__version__)'
+build/p4-tools/bin/python -c 'import scapy; print(scapy.__version__)'
 ```
 
-若导入失败，应选择已安装 Scapy 的 Python 环境，参见[第 1 章](01-环境搭建.md)。本次使用 Scapy `2.5.0`，BMv2 构建时需启用 `psa_switch` 目标。
+虚拟环境按[第 1 章](01-环境搭建.md#133-python-解释器与依赖)准备。本次使用 Scapy `2.5.0`，BMv2 构建时需启用 `psa_switch` 目标。
 
 ### 16.6.3 用 PCAP 验证转发与丢弃
 
-将以下脚本保存为 `build/ch16/verify_pair.py`，使用上一步选定的 Python 运行。它通过 BMv2 的文件接口收发，不创建 Mininet 拓扑，也不需要 sudo。`--thrift-port 9096` 须为空闲端口，若冲突可修改该值。
+将以下脚本保存为 `build/ch16/verify_pair.py`，使用上一步选定的 Python 运行。它通过 BMv2 的文件接口收发，可用普通用户运行。`--thrift-port 9096` 须为空闲端口，若冲突可修改该值。
 
 ```python
 from pathlib import Path
@@ -319,7 +319,7 @@ print("PASS: 6 帧双向转发且逐字节一致，2 帧按预期丢弃")
 ```
 
 ```bash
-python3 build/ch16/verify_pair.py
+build/p4-tools/bin/python build/ch16/verify_pair.py
 ```
 
 测试输入包含两个方向各 3 帧（60、128、1514 字节，不含 FCS），另有 1 帧仅 10 字节的短报文和 1 帧来自端口 3 的报文。期望输出为六帧逐字节一致的转发结果，另两帧在 ingress 被丢弃。程序检查范围是以太网头，短报文用于触发头部提取失败。

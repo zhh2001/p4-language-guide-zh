@@ -24,7 +24,7 @@ sudo bash examples/check-env.sh
 
 [check-env.sh](./check-env.sh)编译 Hello P4，再验证一帧报文能否由 BMv2 原样返回。脚本结束时清理本次创建的资源。这个自检覆盖编译和单帧反射，各示例的完整验证由对应的 `run.sh` 执行。
 
-编号示例由 `run.sh` 直接创建 network namespace 和 veth 链路，运行时需要 root 权限。Mininet 的独立用法见[第 14 章](../docs/14-BMv2编译与运行.md#1442-用-mininet-管理同一拓扑)，编号示例所需的工具如下：
+编号示例由 `run.sh` 直接创建 network namespace 和 veth 链路，运行时需要 root 权限。第 14 章还有一个 [P4Net 交互式 L2 实验](../docs/14-BMv2编译与运行.md#1442-用-p4net-管理同一拓扑)。编号示例的依赖如下。
 
 | 用途                  | 依赖                                                  |
 | --------------------- | ----------------------------------------------------- |

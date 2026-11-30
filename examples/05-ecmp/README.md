@@ -20,7 +20,7 @@ h1 ── 端口 1 ── s1
 | nh1  | `10.0.2.2/24` | `00:00:00:00:00:02` | 2         |
 | nh2  | `10.0.2.3/24` | `00:00:00:00:00:03` | 3         |
 
-每个节点是独立的 network namespace，主机侧接口名为 `eth0`，经 veth 连接 BMv2。脚本直接创建这些资源，不调用 Mininet。命名空间与交换机侧接口名称由脚本生成。
+每个节点是独立的 network namespace，主机侧接口名为 `eth0`，经 veth 连接 BMv2。运行脚本创建这些资源。命名空间与交换机侧接口名称由脚本生成。
 
 h1 的默认网关为 `10.0.1.254`，永久邻居项将其映射到 `00:00:00:01:00:00`，供主机封装发往网关的 IPv4 报文。交换机不回应 ARP 或网关 ping。nh1、nh2 模拟两个下一跳接收端，拓扑配置的是 h1 到这两个接口的单向转发。测试目的地址 `10.0.2.10` 未配置给任何主机，实验以在选定下一跳接口收到正确报文为成功标准。
 
@@ -116,16 +116,10 @@ PASS：ECMP 选路、同流稳定性、报头改写和丢弃验证完成
 
 [runtime/ctrl.py](./runtime/ctrl.py)提供另一条可运行的配置流程。需要 `simple_switch_grpc`，以及可导入 `grpc`、`p4.v1`、`p4.config.v1` 的 Python 环境。依赖说明与旧版 protobuf 生成模块的兼容设置见[第 15 章](../../docs/15-P4Runtime控制平面.md#154-python-客户端环境)。
 
-若 `python3` 已具备这些依赖：
+从仓库根目录运行，控制客户端使用 [第 1 章准备的虚拟环境](../../docs/01-环境搭建.md#133-python-解释器与依赖)。
 
 ```bash
-sudo bash examples/05-ecmp/run.sh --p4runtime
-```
-
-需要使用虚拟环境或本机的旧模块兼容设置时，可显式指定解释器。例如，本机使用：
-
-```bash
-sudo env P4_ECMP_PYTHON="$HOME/p4dev-python-venv/bin/python" \
+sudo env P4_ECMP_PYTHON="$PWD/build/p4-tools/bin/python" \
   PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
   bash examples/05-ecmp/run.sh --p4runtime
 ```

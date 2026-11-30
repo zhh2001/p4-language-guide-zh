@@ -77,7 +77,7 @@ control C(out bit<8> result) {
 3. 交换机是否成功加载本次编译的 JSON，进程是否仍在运行。
 4. 入口抓包是否真的看到了预期帧，其长度和封装是否符合 Parser。
 
-例如，第 14 章手工创建的交换机侧接口为 `p14s1`。使用 Mininet 拓扑时应换成实际的 `s1-eth1` 等名称：
+例如，第 14 章手工创建的交换机侧接口为 `p14s1`。P4Net 拓扑中的对应接口为 `s1-eth1`。
 
 ```bash
 ip -br link
@@ -262,13 +262,13 @@ sudo tcpdump -ni p14s1 -Q in -s 0 -w build/appendix-d/in.pcap
 sudo tcpdump -ni p14s2 -Q out -s 0 -w build/appendix-d/out.pcap
 ```
 
-这里的方向相对于抓包所在的 Linux 接口。反射实验应在同一接口分别观察进出方向。使用 Mininet 拓扑时换成实际接口名，抓主机侧接口则需进入对应主机命名空间。部分平台不支持 `-Q`，应结合接口、源地址和负载区分方向。
+这里的方向相对于抓包所在的 Linux 接口。反射实验应在同一接口分别观察进出方向。在主机侧抓包时，进入对应的主机命名空间并使用该主机的接口名。部分平台不支持 `-Q`，应结合接口、源地址和负载区分方向。
 
 用 MAC、IP、协议字段和可辨认的负载关联同一帧，再比较修改字段与校验和。若接收接口已有报文而应用没有响应，继续检查主机协议栈及应用的接收情况。
 
 ### D.4.3 用 Scapy 构造可识别的报文
 
-下面用于第 14 章的 Mininet L2 实验。先用 `mkdir -p build/appendix-d` 创建目录，再将脚本保存为 `build/appendix-d/send_probe.py`：
+按 [14.4.2 节](../docs/14-BMv2编译与运行.md#1442-用-p4net-管理同一拓扑)启动 L2 实验，保留 `--pcap-dir build/ch14/pcap`。从仓库根目录运行 `mkdir -p build/appendix-d`，将以下脚本保存为 `build/appendix-d/send_probe.py`。
 
 ```python
 from scapy.all import Ether, IP, UDP, Raw, sendp
@@ -282,13 +282,33 @@ packet = (
 sendp(packet, iface="h1-eth0", count=5, inter=0.1, verbose=False)
 ```
 
-在从仓库根目录启动的 Mininet CLI 中执行：
+在 `p4net>` 提示符下运行发包命令，然后输入 `exit`，让 BMv2 关闭抓包文件。
 
 ```text
-h1 python3 build/appendix-d/send_probe.py
+h1 cmd build/p4-tools/bin/python build/appendix-d/send_probe.py
+exit
 ```
 
-该解释器须已安装 Scapy。`sendp` 按指定接口和目的 MAC 进行二层发送，使用其他拓扑时同步修改地址与接口。
+该解释器须已安装 Scapy。`sendp` 按指定接口和目的 MAC 进行二层发送。从仓库根目录比较端口 1 的入口与端口 2 的出口。
+
+```bash
+build/p4-tools/bin/python - <<'PYTHON'
+from scapy.all import UDP, rdpcap
+
+def probes(path):
+    return [
+        packet.original for packet in rdpcap(path)
+        if UDP in packet and bytes(packet[UDP].payload) == b"appendix-d-probe"
+    ]
+
+ingress = probes("build/ch14/pcap/s1-eth1_in.pcap")
+egress = probes("build/ch14/pcap/s1-eth2_out.pcap")
+assert len(ingress) == 5, f"入口应收到 5 帧，实际为 {len(ingress)}"
+assert ingress == egress, "入口与出口报文字节不一致"
+print("PASS：5 帧报文在入口与出口逐字节一致")
+PYTHON
+```
+
 
 从 PCAP 解析出的报文通常保留了原校验和值，修改后可删除受影响层的 `chksum` 字段，让 Scapy 在序列化时重新计算。负载长度改变时，还需更新或清除 `IP.len`、`UDP.len` 等长度字段。本机 Scapy 2.5.0 的 [IP、TCP、UDP 序列化实现](https://github.com/secdev/scapy/blob/v2.5.0/scapy/layers/inet.py)在 `chksum` 为 `None` 时自动计算相应校验和。
 
@@ -374,4 +394,4 @@ CLI 中交换两个同位宽的匹配值，可能被正常接受，却写成另�
 
 本附录的编译检查包括命名实参的正反例、`verify` 的调用位置、校验和片段、头文件展开与中间结果导出。运行检查覆盖 BMv2 文件日志、端口 0、可配置丢弃值、CLI 完整名称与唯一后缀，以及 Scapy 修改报文后的长度和校验和重算。
 
-Mininet 实验发送 5 帧带有 `appendix-d-probe` 负载的报文，分别在交换机入口与出口抓包，按 PCAP 字节核对转发结果。报头有效性、哈希和 P4Runtime 的相关实验见对应章节。
+P4Net 实验发送 5 帧带有 `appendix-d-probe` 负载的报文，分别在交换机入口与出口抓包，按 PCAP 字节核对转发结果。报头有效性、哈希和 P4Runtime 的相关实验见对应章节。

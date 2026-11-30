@@ -97,15 +97,7 @@ Digest 携带 P4 程序选择的结构化数据，PacketIn 携带报文及其控
 
 ## 15.4 Python 客户端环境
 
-本章使用 gRPC 生成的 Python 绑定 `p4.v1`、`p4.config.v1`，以及 `grpcio` 和 protobuf 运行库。交互式操作可安装 `p4runtime-shell` 包，使用 [14.5.3 节的 P4Runtime Shell](./14-BMv2编译与运行.md#1453-p4runtime-shell)。
-
-在已经安装这些依赖的 Python 环境中检查导入：
-
-```bash
-python3 -c 'import grpc; from p4.v1 import p4runtime_pb2, p4runtime_pb2_grpc; from p4.config.v1 import p4info_pb2'
-```
-
-本机旧版生成模块与 protobuf 运行库有兼容问题，需在本章 Python 命令前加 `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python`。依赖与解释器的检查方法见 [1.3.3 节](./01-环境搭建.md#133-python-解释器与依赖)。这个兼容设置须在导入模块前生效。控制客户端连接本地 gRPC 服务通常不需要 sudo，创建网络、启动交换机和抓取原始报文则需要相应权限。
+本章使用 [第 1 章的 `build/p4-tools` 虚拟环境](./01-环境搭建.md#133-python-解释器与依赖)。运行本章的控制脚本时设置 `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python`，使 P4Runtime 生成模块使用兼容的 protobuf 实现。交互式操作见 [14.5.3 节的 P4Runtime Shell](./14-BMv2编译与运行.md#1453-p4runtime-shell)。
 
 ## 15.5 动手：配置 L2 单播表
 
@@ -283,10 +275,10 @@ if __name__ == "__main__":
     main()
 ```
 
-运行时使用安装了相应依赖的解释器：
+从仓库根目录运行。
 
 ```bash
-python3 build/ch15/control.py
+PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/control.py
 ```
 
 成功后打印两条读回的表项并退出，交换机继续保留这些表项。再按第 14 章的方法从两台主机双向 ping，检查两个方向的转发结果。
@@ -298,13 +290,7 @@ python3 build/ch15/control.py
 仓库的 [ECMP 示例](../examples/05-ecmp/README.md#p4runtime-配置方式)提供了完整运行入口。从仓库根目录执行：
 
 ```bash
-sudo bash examples/05-ecmp/run.sh --p4runtime
-```
-
-这要求 `sudo` 环境中的 `python3` 能导入 15.4 节的模块。若依赖装在虚拟环境中，可用 `P4_ECMP_PYTHON` 指定控制客户端的解释器。下面按第 1 章的安装目录举例，并加入本机旧版生成模块所需的兼容设置，实际路径应以自己的安装位置为准：
-
-```bash
-sudo env P4_ECMP_PYTHON="$HOME/p4-work/p4dev-python-venv/bin/python" \
+sudo env P4_ECMP_PYTHON="$PWD/build/p4-tools/bin/python" \
     PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
     bash examples/05-ecmp/run.sh --p4runtime
 ```
@@ -313,7 +299,7 @@ sudo env P4_ECMP_PYTHON="$HOME/p4-work/p4dev-python-venv/bin/python" \
 
 运行脚本重新编译 ECMP，创建一个发送端与两个下一跳接收端，启动自己的交换机实例，再把设备 ID、地址和本次编译产物传给客户端。客户端确认主控身份，安装流水线，先写两个组内成员，再写引用它们的路由。读回三条表项并按字段 ID 和数值核对后退出，运行脚本接着执行与 Thrift 模式相同的逐帧验证。
 
-ECMP 脚本独立创建程序、拓扑和配置，并将本次实例的设备 ID 传给客户端。默认使用 Thrift 9090 和 gRPC 50051，运行前应结束占用这些端口的前一实验，或按示例 README 更换端口。
+实验默认使用 Thrift 9090 和 gRPC 50051，运行前应结束占用这些端口的前一实验，或按示例 README 更换端口。
 
 ECMP 根据下一跳接收端收到的帧检查选路结果。默认完成后清理本次资源，加 `--keep` 可继续观察。单独调用 `ctrl.py` 时，需先准备好网络和交换机，报文验证由运行脚本另行执行。
 
@@ -483,7 +469,7 @@ if __name__ == "__main__":
 保持 15.5.1 节的交换机运行，启动：
 
 ```bash
-python3 build/ch15/packetio.py
+PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/packetio.py
 ```
 
 该脚本安装 `cpu` 流水线，会替换 L2 程序并重置转发状态。看到 `READY` 后，保持客户端运行，在第三个终端执行 [14.4.1 节的双向 ping](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)，观察 PacketIn 的入端口、负载长度、计数器值及另一主机的收包结果。Ctrl+C 关闭客户端，这时数据平面仍把主机报文送往 CPU，因此不会继续完成中转。
