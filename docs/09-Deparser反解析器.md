@@ -290,13 +290,15 @@ IPv4 报头校验和只覆盖 IHL 指定的报头。`update_checksum_with_payloa
 
 ## 9.8 位宽、字节对齐与 `varbit`
 
-P4 语言允许按位描述报头。本机 BMv2 目标要求报头总宽度按字节对齐，例如，只有一个 `bit<4>` 字段的报头可通过 `p4test`，但会被 `p4c-bm2-ss` 拒绝。
+在 BMv2 上，定长报头的总位宽须为 8 的倍数。只含一个 `bit<4>` 字段的报头能通过 `p4test`，`p4c-bm2-ss` 会拒绝它。单个字段可以小于一字节。例如，VLAN 的 PCP、DEI、VID 分别占 3、1、12 位，加上 16 位 EtherType 共 32 位，各字段紧邻排列。
 
-字段可以占用不足一字节的位数。VLAN 的 PCP、DEI、VID 分别是 3、1、12 位，加上 16 位 EtherType，总共 32 位，字段紧邻排列，没有额外填充。
+含 `varbit<W>` 的报头应让定长字段的总位宽和上限 `W` 分别为 8 的倍数。`p4c-bm2-ss` 检查的是两者之和。`bit<4>` 加 `varbit<12>` 的最大宽度为 16 位，能生成 JSON，`simple_switch` 收到首帧时会因定长部分未对齐触发断言。[BMv2 的报头构造代码](https://github.com/p4lang/behavioral-model/blob/bdc839670cb057fbb6ebac3283a28118a274f14c/src/bm_sim/headers.cpp#L118-L150)
 
-对于含 `varbit` 的有效报头，输出的是当前实际宽度，不是声明的最大容量。若 `varbit<32>` 字段被提取为 16 位，就只输出这 16 位，再接后续报头。实际宽度为 0 时，该字段不输出任何位，但同一报头的定长字段仍会输出。
+BMv2 在解析时另行检查 `extract` 请求的实际位数。即使 `extract(hdr.left, 32w12)` 通过了编译，执行到该调用时也会报 `error.ParserInvalidArgument`。见 [6.6.2 节](./06-Parser解析器.md#662-可变宽度-extracthdr-bits)。
 
-变长 `extract` 可同时设置 `varbit` 的内容和实际长度，同类型赋值会复制这两者。`setValid()` 只设置报头有效位，提取长度须满足目标的对齐要求。
+`emit` 按 `varbit` 的实际宽度输出。含 16 位 `kind` 和 `varbit<32> data` 的报头，提取 16 位 `data` 后输出共 4 字节。用 `extract(hdr.left, 32w0)` 提取时只读取 `kind`，该报头有效，输出也只有 `kind` 的 2 字节。
+
+同类型 `varbit` 字段赋值会复制数据和实际宽度。假设有效报头 `hdr.left` 的字节为 `10 20 00 34`，`hdr.right` 原为 `30 40 98`。执行 `hdr.right.data = hdr.left.data;` 后，输出 `hdr.right` 得到 `30 40 00 34`。若执行整体赋值 `hdr.right = hdr.left;`，固定字段和有效位也一并复制，输出 `10 20 00 34`。新报头若用 `setValid()` 标记有效，仍需先初始化定长字段和 `varbit` 再输出。
 
 ## 9.9 哪些数据会出现在输出中
 
