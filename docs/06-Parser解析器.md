@@ -252,7 +252,7 @@ if (sm.parser_error != error.NoError) {
 | ----------------------- | --------------------------------------------------------------- |
 | `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文        |
 | `NoMatch`               | 规范规定的 `select` 未匹配错误，本机目标需显式兜底，见 6.4.1 节 |
-| `StackOutOfBounds`      | Parser 访问越界的报头栈 `next`/`last`                          |
+| `StackOutOfBounds`      | 规范定义的报头栈 `next`/`last` 越界，目标实测见 [5.9.2 节](./05-类型系统.md#592-操作与边界) |
 | `HeaderTooShort`        | 可变长提取超过报头声明容量                                      |
 | `ParserInvalidArgument` | 解析操作参数不满足目标要求                                      |
 | 用户声明的错误          | `verify` 条件失败                                               |
@@ -309,7 +309,7 @@ packet.extract<Skip32_h>(_);
 
 ## 6.10 报头栈解析
 
-`hs.next` 引用下一解析位置，成功向它提取后索引递增。`hs.last` 只读地访问刚才的位置。下面最多解析三个 MPLS 标签，并在栈底结束解析：
+`hs.next` 引用下一解析位置，成功向它提取后索引加 1。`hs.last` 只读地访问 `nextIndex - 1` 对应的位置。下面在成功提取后读取 `last`，最多解析三个 MPLS 标签，读到 BOS 为 1 时结束解析。
 
 ```p4
 header Mpls_h {
@@ -345,9 +345,9 @@ BOS 为 1 表示标签栈到此结束，后续协议须根据标签语义和部�
 
 不同长度的 TCP 选项可以分别声明为报头，再组合成 `header_union`，用报头栈记录出现顺序。[TCP 选项子解析器](../examples/tcp-options/README.md)将 `lookahead`、`extract`、`advance` 和长度检查组合在一起。
 
-调用前，游标位于选项区起点，调用者已校验 TCP Data Offset，并传入选项区的字节数。解析器根据 kind 选择成员报头，成功提取后推进栈索引，并扣减剩余字节数。SACK 的可变部分按 `(长度字段 - 2) * 8` 计算位数，先把长度字段扩宽为 `bit<32>` 再运算。
+调用前，游标位于选项区起点，调用者已校验 TCP Data Offset，并传入选项区的字节数。解析器根据 kind 选择成员，从同一个栈的 `next` 位置提取。提取成功后索引加 1，继续解析时扣减已读字节数，遇到 End 则跳过剩余填充。SACK 的可变部分按 `(长度字段 - 2) * 8` 计算位数，先把长度字段扩宽为 `bit<32>` 再运算。
 
-示例接收 End、NOP、MSS、Window Scale 和 SACK，栈容量为 10。其他种类、非法长度或容量不足会结束解析并报告错误。完整代码和调用条件放在示例目录中。
+示例接收 End、NOP、MSS、Window Scale 和 SACK，选项区最多 40 字节，栈最多保存 10 个选项。完整代码、错误条件和报文验证结果见示例目录。
 
 ## 6.11 子解析器（Sub-parser）
 

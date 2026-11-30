@@ -30,13 +30,19 @@
 
 ## 长度与游标
 
-解析器用 `remaining` 记录选项区剩余字节。先预读 kind，再转入相应状态，提取成功后扣减长度。`lookahead` 保持游标不变，`extract` 向 `vec.next` 中的选定成员填入数据并推进栈索引。
+解析器用 `remaining` 记录选项区剩余字节。`lookahead` 预读 kind，保持游标不变。`extract` 向 `vec.next` 中的选定成员填入数据，每次成功提取都推进一个栈位置。继续解析时，从 `remaining` 中扣减已读字节数。
 
 SACK 的长度字段为 `bit<8>`。代码先检查长度为 10~34、去掉两个固定字节后为 8 的倍数，再计算 `((bit<32>)n - 2) * 8`，作为 `varbit` 字段的位数。
 
-长度不符合本例约束或出现其他 kind 时，设置 `error.InvalidTcpOption` 并结束解析。报文字节不足和栈容量不足分别由提取操作报告 `PacketTooShort`、`StackOutOfBounds`。
+选项区最多 40 字节，栈容量为 10 个元素。End 和 NOP 各占一个元素，End 之后的填充通过 `advance` 跳过。12 字节的选项区若全由 NOP 组成，提取第 11 个 NOP 时仍会越界。
 
-End 之后的选项区填充通过 `advance` 跳过，输出栈保存已提取的选项。需要重新组装 TCP 报头时，应保留或重建填充，并核对 Data Offset 与 TCP 校验和。
+| 错误 | 触发条件 |
+| --- | --- |
+| `InvalidTcpOption` | 选项区长度不合约束、kind 不受支持、选项长度非法或超过声明的选项区剩余字节数 |
+| `PacketTooShort` | 实际报文不足以完成当前的 `lookahead`、`extract` 或 `advance` |
+| `StackOutOfBounds` | 提取选项时已占满 10 个栈位置 |
+
+需要重新组装 TCP 报头时，应保留或重建填充，并核对 Data Offset 与 TCP 校验和。
 
 ## 语言检查
 
@@ -48,4 +54,8 @@ p4test --std p4-16 examples/tcp-options/check.p4
 
 [check.p4](./check.p4)通过一个用于语言检查的 Package 实例化子解析器。`p4test` 检查类型、状态和提取表达式，接入具体架构后再通过目标后端检查联合体栈、`varbit` 和解析循环的支持范围。
 
-检查环境为 p4c/p4test `1.2.5.10`，语言规则采用 P4<sub>16</sub> v1.2.5。
+在 `p4test` `1.2.5.10` 和 `1.2.5.17` 上通过语言检查。
+
+## BMv2 报文验证
+
+将子解析器接入 V1Model，用 p4c `1.2.5.10`、`1.2.5.17` 和 BMv2 `1.15.0-2bdd0b7b`、`1.15.8` 交叉验证。每种组合用 31 组报文核对 `parser_error`、各栈位置的成员有效位、已提取字段和后续载荷。输入覆盖空选项区、混合选项、1~4 个 SACK 块、End 后的填充、40 字节和 10 个元素的容量边界、非法长度和报文截断。四种组合结果一致。
