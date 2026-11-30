@@ -1,6 +1,6 @@
 # 06 · Parser 解析器
 
-本章讨论 Parser 如何读取报文、选择解析路径和报告错误。语言规则以 P4<sub>16</sub> 规范 v1.2.5 为依据，涉及 V1Model 与 BMv2 时，另行说明目标行为。本机验证使用 p4c 1.2.5.10 和 `simple_switch` 1.15.0。
+本章讨论 Parser 如何读取报文、选择解析路径和报告错误。
 
 前半章的代码是片段，需要补齐类型、状态和架构接口。6.14 节给出可独立编译的完整 V1Model 程序。
 
@@ -20,7 +20,7 @@ flowchart TB
 
 `accept` 和 `reject` 分别表示解析成功与失败。Parser 可以只提取所需报头，剩余负载保持未解析。报文后续转发或丢弃由架构与程序决定。
 
-在 BMv2 的 V1Model 流水线中，解析错误通过 `standard_metadata_t.parser_error` 传给后续处理块，报文仍会进入 Ingress。若希望丢弃解析失败的报文，程序必须检查这个字段并执行丢包操作，见 6.7 节和 [BMv2 的 Parser 说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md#restrictions-on-parser-code)。
+在 BMv2 的 V1Model 流水线中，Parser 把已记录的错误传给 `standard_metadata_t.parser_error`，报文随后进入 Ingress。程序可检查该字段并按需丢包，见 [6.7 节](#67-verify-与解析错误)和 [BMv2 的 Parser 说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md#restrictions-on-parser-code)。
 
 ## 6.2 Parser 的结构
 
@@ -79,7 +79,9 @@ state parse_next {
 }
 ```
 
-按语言规则，省略状态末尾的转移等价于 `transition reject;`。本机 p4c 的 BMv2 后端不支持显式转移到 `reject`，会给出警告并生成 JSON，但该分支不能可靠地产生解析错误。本章对需要报错的分支使用 `verify(false, 自定义错误)`。
+按规范，省略状态末尾的转移等价于 `transition reject;`，该转移只结束解析。`verify` 失败时还会记录指定的错误。
+
+p4c 的 BMv2 后端对转到 `reject` 的写法给出警告，仍生成 JSON。实测显式写 `transition reject;` 或省略状态末尾转移时，Ingress 读到的 `parser_error` 都是 `NoError`。需要记录错误时，可用 `verify(false, 错误名)`。实测环境见 [1.2 节](./01-环境搭建.md#12-本章的验证环境)。
 
 例如，先在顶层声明错误，再定义失败状态：
 
@@ -107,9 +109,9 @@ transition select(hdr.ethernet.etherType) {
 
 冒号左边是匹配集合，右边是目的状态。标签按源码顺序检查，第一个匹配的标签决定转移。掩码与范围可以重叠，优先级由顺序决定。
 
-按语言规范，如果没有标签匹配，也没有 `default` 或 `_` 兜底，Parser 应以 `error.NoMatch` 失败。通配标签之后的分支不可达，所以通常将它放在最后。
+所有标签均不匹配时，规范规定 Parser 以 `error.NoMatch` 失败。`default` 或 `_` 能匹配所有剩余值，放在最后才能让前面的标签先参与匹配。
 
-本机 p4c/BMv2 组合在未匹配且没有兜底分支时会结束解析，但 `parser_error` 仍为 `NoError`，相关实现见 [BMv2 的状态选择代码](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/src/bm_sim/parser.cpp#L1050-L1085)。需要报错时，应让 `default` 转到执行 `verify(false, error.NoMatch)` 的状态。
+在同一 BMv2 环境中，其他标签都未匹配时，省略兜底分支或使用 `default: reject`，Ingress 都会读到 `NoError`。如果未匹配应当报错，让 `default` 转到上例的 `unsupported_type`，或用 `verify(false, error.NoMatch)` 记录标准错误。如果按策略接受其他类型，直接写 `default: accept`。
 
 `select` 可以根据固定位宽整数、`bool`、枚举及相应元组选择状态，也可结合 `lookahead`。本章使用编译期常量标签。需要控制平面更新匹配集合时，可使用目标支持的 Parser `value_set`，见 [第 13 章](./13-注解与高级特性.md)。
 
@@ -246,12 +248,14 @@ if (sm.parser_error != error.NoError) {
 }
 ```
 
-`mark_to_drop` 来自 V1Model，`exit` 结束当前控制处理，防止后面的赋值覆盖丢包决定。错误分流应以 `parser_error` 为依据：报头可能已提取成功，随后才因 `verify` 失败而结束解析，此时有效位仍为真。
+`mark_to_drop` 来自 V1Model，`exit` 结束当前控制处理，防止后面的端口赋值覆盖丢包决定。如果 Ethernet 已提取成功，后续 `verify` 失败，Ingress 会同时看到有效的 Ethernet 报头和 `verify` 指定的错误。
+
+这段判断只丢弃已记录解析错误的报文。要按 `select` 未匹配的结果丢包，先在 Parser 的兜底分支记录错误，见 [6.4.1 节](#641-select-表达式)。
 
 | 错误                    | 常见原因                                                        |
 | ----------------------- | --------------------------------------------------------------- |
 | `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文        |
-| `NoMatch`               | 规范规定的 `select` 未匹配错误，本机目标需显式兜底，见 6.4.1 节 |
+| `NoMatch`               | 规范规定的 `select` 未匹配错误，BMv2 中可通过 `verify` 显式记录 |
 | `StackOutOfBounds`      | 规范定义的报头栈 `next`/`last` 越界，目标实测见 [5.9.2 节](./05-类型系统.md#592-操作与边界) |
 | `HeaderTooShort`        | 可变长提取超过报头声明容量                                      |
 | `ParserInvalidArgument` | 解析操作参数不满足目标要求                                      |
