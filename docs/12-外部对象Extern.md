@@ -64,7 +64,7 @@ extern void random<T>(out T result, in T lo, in T hi);
 
 ### 12.4.1 声明与调用
 
-以下片段假定用户元数据包含已赋值的 `bit<32> flow_id`：
+以下片段使用已赋值且在合法范围内的用户元数据 `bit<32> flow_id`。
 
 ```p4
 counter(1024, CounterType.packets_and_bytes) my_counter;
@@ -74,26 +74,33 @@ action count_hit() {
 }
 ```
 
-`size` 是元素个数，合法索引为 0 到 1023。接口规定越界调用不更新计数，程序可在调用前检查索引，也可通过有界哈希产生索引。
+`size` 是元素个数。这里有 1024 个计数单元，索引范围为 0~1023。索引来自报文数据时，可在调用前检查范围，或用有界哈希生成索引。
 
-`CounterType.packets`、`bytes`、`packets_and_bytes` 分别选择包数、字节数或两者。每次 `count` 都执行一次更新，同一报文调用两次就累计两次。
+`CounterType.packets`、`bytes`、`packets_and_bytes` 分别声明包数、字节数或两者，P4Info 记录声明的单位。BMv2 的索引型和直接计数器都累加包数与字节数，通过 Thrift CLI 或 P4Runtime 读取时可得到两项统计。[BMv2 的计数实现](https://github.com/p4lang/behavioral-model/blob/1.15.8/include/bm/bm_sim/counters.h#L41-L61)
 
-计数位置决定统计口径。先计数再丢弃，已增加的计数仍然保留。重提交后再次执行同一调用，会再次累加。本机按当前报文实例记录的入站长度累计字节，输出长度则由报头修改和反解析结果决定。
+每执行一次 `count` 就更新一次。先计数再丢弃，已增加的计数仍会保留。
+
+BMv2 按当前报文实例记录的入站长度累计字节。同一轮中修改报头，即使 Egress 读到的 `sm.packet_length` 已变化，计数仍使用本轮的入站长度。
+
+例如，程序为 100 字节的报文添加 6 字节报头，并在每次 Ingress 调用一次 `count`。重提交沿用原来的输入长度，两次分别计 100 字节。重循环把反解析后的报文送回 Parser，两次分别计 100 和 106 字节。
 
 ### 12.4.2 控制平面访问
 
-V1Model 的 `counter` 在数据平面通过 `count` 更新，读取和重置由控制平面完成，例如：
+在 `simple_switch_CLI` 中可读取索引 0，写入索引 0，或清零整个数组。
 
 ```text
 counter_read MyIngress.my_counter 0
+counter_write MyIngress.my_counter 0 0 0
 counter_reset MyIngress.my_counter
 ```
 
-这是 `simple_switch_CLI` 的 Thrift 命令，按编译产物中的对象名和索引操作。使用 `simple_switch_grpc` 的 P4Runtime 接口时，则依据 P4Info 中的对象 ID 操作，详见 [第 15 章](./15-P4Runtime控制平面.md)。
+`counter_write` 最后两个参数依次是包数和字节数，上面的写入命令将索引 0 清零。
+
+使用 P4Runtime 时，`CounterEntry` 通过 P4Info 中的计数器 ID 和数组索引指定计数单元，`DirectCounterEntry` 通过关联的表项指定计数单元。索引型计数器的读取示例见 [15.6 节](./15-P4Runtime控制平面.md#156-packetinpacketout-与计数器实验)。
 
 ### 12.4.3 `direct_counter`：按匹配表项计数
 
-直接计数器最多绑定一张表，不需要数据平面索引参数：
+直接计数器通过 `counters` 属性绑定到一张表，每个普通表项各有一个计数单元。
 
 ```p4
 direct_counter(CounterType.packets) per_entry_ctr;
@@ -107,9 +114,9 @@ table count_by_protocol {
 }
 ```
 
-在确认 IPv4 报头有效后调用 `count_by_protocol.apply()`。每次命中普通表项，V1Model 自动更新该表项的计数器，动作体可以直接执行所需的处理逻辑。本机即使在动作中写两次 `per_entry_ctr.count()`，一次表项命中仍只计一次。
+在确认 IPv4 报头有效后调用 `count_by_protocol.apply()`。命中普通表项时，V1Model 自动计数一次。执行 `NoAction` 的表项也计数，动作中显式调用 `per_entry_ctr.count()` 不会增加计数次数。
 
-命中执行 `NoAction` 的普通表项也会计数。表项未命中、转而执行默认动作时，本机没有对应的默认表项计数器。统计 miss 可另用索引型 `counter`，见 12.15 节。
+BMv2 的默认动作没有对应的直接计数器。需要统计未命中次数时，在 `apply().hit` 为假时调用索引型 `counter`。通过 CLI 读取直接计数器时，用表项句柄作为 `counter_read` 的第二个参数。两种计数器的读数示例见 [12.15 节](#1215-综合示例带命中统计的-ipv4-acl)。
 
 ## 12.5 `meter`：返回颜色，由程序决定处理方式
 
