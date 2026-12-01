@@ -272,13 +272,13 @@ V1Model 的旧 `Checksum16` 对象已弃用，只提供接收数据参数的 `ge
 
 典型用途是 MAC 学习：当源地址尚未登记时，上报源 MAC 和入端口，由控制平面更新学习表与转发表。
 
-接口如下，仅能在 Ingress 调用：
+在 Ingress 中调用以下接口。
 
 ```p4
 extern void digest<T>(in bit<32> receiver, in T data);
 ```
 
-BMv2 忽略 `receiver` 的数值。使用命名结构体可为控制平面接口提供明确的类型名称，先在程序全局声明：
+在程序全局声明 `mac_learn_t`，用它描述学习摘要中的源 MAC 和入端口。
 
 ```p4
 struct mac_learn_t {
@@ -301,9 +301,9 @@ table smac_table {
 }
 ```
 
-确认 Ethernet 报头有效后调用 `smac_table.apply()`，控制平面为已学习的源地址安装 `NoAction` 表项。接口规定 digest 数据取调用时的值，请求在后续丢弃报文时仍然保留。
+确认 Ethernet 报头有效后调用 `smac_table.apply()`，控制平面为已学习的源地址安装 `NoAction` 表项。
 
-接收方负责消息确认、重复通知处理及表项更新，具体过程取决于 Thrift 或 P4Runtime 实现。未知源地址持续到来时会反复触发默认动作，上报频率需结合数据平面策略和控制平面的处理能力安排。
+摘要的取值时机、`receiver` 和批次确认见 [11.5.6 节](./11-V1Model架构.md#1156-digest)。未知源地址持续到来时会反复触发默认动作，上报频率需结合数据平面策略和控制平面的处理能力安排。
 
 ## 12.10 克隆与元数据保留
 

@@ -277,9 +277,11 @@ E2E 副本在 Egress 的 `instance_type` 为 2。若只为普通报文请求 E2E
 extern void digest<T>(in bit<32> receiver, in T data);
 ```
 
-`digest` 在 Ingress 向控制平面报告选定字段。接口规定数据取调用时的值，与克隆保留元数据的取值时机不同。消息可以批量处理，接收和确认方式取决于所用控制接口。
+`digest` 在 Ingress 记录调用时的 `data`。BMv2 在该次 Ingress 结束时提交最后一次请求。调用后改写源 MAC 并标记丢弃，控制平面收到的摘要仍携带改写前的源 MAC。[BMv2 提交摘要的时机](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L595-L605)
 
-BMv2 的 V1Model 实现忽略 `receiver` 参数的数值。使用命名结构体作为 `T`，可为控制平面接口提供明确的类型名称。
+BMv2 忽略 `receiver` 的数值。用命名结构体作为 `T` 时，编译器将结构体名称用作 P4Info 中的摘要名称。MAC 学习示例见 [12.9 节](./12-外部对象Extern.md#129-digest向控制平面报告数据)。
+
+`simple_switch` 通过通知套接字发送摘要批次，接收方通过 Thrift 确认。使用 P4Runtime 时，控制器用 `DigestEntry` 配置摘要，在 `StreamChannel` 接收 `DigestList` 并用 `DigestListAck` 确认。控制端流程见 [15.7 节](./15-P4Runtime控制平面.md#157-典型模式l2-学习)。
 
 ### 11.5.7 重提交与重循环
 
