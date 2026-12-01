@@ -225,7 +225,11 @@ BMv2 读取 `base` 和 `max` 的低 64 位，用 64 位无符号运算计算桶�
 extern void random<T>(out T result, in T lo, in T hi);
 ```
 
-`T` 为 `bit<W>`，结果取自包含两个端点的区间 `[lo, hi]`，调用时应保证 `lo <= hi`。本机实现支持的位宽为 1 到 64 位。
+`result`、`lo` 和 `hi` 使用同一个 `bit<W>` 类型，上下界可以在运行时给出。`lo <= hi` 时，结果取自包含两端点的区间 `[lo, hi]`。`lo == hi` 时，结果固定为该值。
+
+V1Model 未规定 `lo > hi` 时的结果。BMv2 会记录警告并跳过原语的写回。调用前对 `out` 实参的赋值可能在编译时被消除。需要固定的兜底值时，先检查上下界，在反转分支直接给结果赋值。
+
+BMv2 使用无符号 64 位整数比较上下界并生成结果。宽于 64 位的实参可通过编译，BMv2 只读取上下界的低 64 位，写入的采样结果也最多占 64 位。`bit<0>` 的上下界和结果都只能是 0。[BMv2 的随机数实现](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/primitives.cpp#L51-L77)
 
 ### 11.5.5 `clone` 与元数据保留
 
