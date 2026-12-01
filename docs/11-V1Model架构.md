@@ -91,9 +91,9 @@ control Egress<H, M>(inout H hdr, inout M meta,
                      inout standard_metadata_t sm);
 ```
 
-报文到达 Egress 时，出端口已经确定，可从 `sm.egress_port` 读取。多播和克隆产生的副本分别执行 Egress，适合按端口改写报头或区分副本。
+报文入队时，`simple_switch` 就已确定出端口。进入 Egress 时，目标把该端口写入 `sm.egress_port`，并把 `sm.egress_spec` 重置为非丢包值。多播和克隆产生的副本分别执行 Egress，可按 `egress_port` 改写报头或丢弃副本。[BMv2 的 Egress 初始化](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L684-L689)
 
-在 Egress 中把 `egress_spec` 改成另一个普通端口值，不会重新选路，报文仍发往本次 Egress 的既定端口。将该字段设为目标的丢包值，则会丢弃当前副本。
+Egress 结束时，`egress_spec` 等于丢包值会使当前副本被丢弃。需要发送的副本沿用入队时确定的端口。用默认设置运行 11.7 节的示例时，在 `MyEgress` 中写入 `sm.egress_spec = 1;`，报文仍从端口 2 输出。`egress_port` 应作为只读字段使用，赋值只会改变程序随后读到的值。
 
 ### 11.3.5 ComputeChecksum
 
@@ -117,24 +117,24 @@ control Deparser<H>(packet_out packet, in H hdr);
 
 以下为本机头文件提供的字段。表中的“只读”是架构对字段的使用约定，程序应按此约定访问。整个结构体的参数方向仍是 `inout`，字段的访问规则还需结合其含义和有效阶段判断。
 
-| 字段                       | 类型/位宽 | 含义与使用位置                                            |
-| -------------------------- | --------- | --------------------------------------------------------- |
-| `ingress_port`             | `bit<9>`  | 普通入站报文的入端口，只读，特殊路径中的值见 11.8 节      |
-| `egress_spec`              | `bit<9>`  | Ingress 选择单播端口，Ingress/Egress 均可用丢包值标记丢弃 |
-| `egress_port`              | `bit<9>`  | 本次 Egress 的出端口，只读，由目标在 Egress 开始前设置    |
-| `instance_type`            | `bit<32>` | 当前处理阶段的实例类型，只读，见 11.6 节                  |
-| `packet_length`            | `bit<32>` | 当前报文实例的长度，单位为字节，只读                      |
-| `enq_timestamp`            | `bit<32>` | 入队时间戳，Egress 读取                                   |
-| `enq_qdepth`               | `bit<19>` | 入队时的队列深度，单位为报文数，Egress 读取               |
-| `deq_timedelta`            | `bit<32>` | 排队时间，Egress 读取                                     |
-| `deq_qdepth`               | `bit<19>` | 出队时的队列深度，单位为报文数，Egress 读取               |
-| `ingress_global_timestamp` | `bit<48>` | 入站时间戳，只读                                          |
-| `egress_global_timestamp`  | `bit<48>` | 开始 Egress 处理的时间戳，Egress 读取                     |
-| `mcast_grp`                | `bit<16>` | Ingress 指定多播组，0 表示不请求多播                      |
-| `egress_rid`               | `bit<16>` | 多播复制节点的 replication ID，Egress 读取                |
-| `checksum_error`           | `bit<1>`  | 校验和验证失败时为 1，Ingress 读取                        |
-| `parser_error`             | `error`   | Parser 的错误结果，无错误时为 `error.NoError`             |
-| `priority`                 | `bit<3>`  | 入队时选择优先级队列                                      |
+| 字段                       | 类型/位宽 | 含义与使用位置                                         |
+| -------------------------- | --------- | ------------------------------------------------------ |
+| `ingress_port`             | `bit<9>`  | 普通入站报文的入端口，只读，特殊路径中的值见 11.8 节   |
+| `egress_spec`              | `bit<9>`  | Ingress 选择单播出端口，两阶段均参与丢弃判断           |
+| `egress_port`              | `bit<9>`  | 本次 Egress 的出端口，只读，由目标在 Egress 开始前设置 |
+| `instance_type`            | `bit<32>` | 当前处理阶段的实例类型，只读，见 11.6 节               |
+| `packet_length`            | `bit<32>` | 当前报文实例的长度，单位为字节，只读                   |
+| `enq_timestamp`            | `bit<32>` | 入队时间戳，Egress 读取                                |
+| `enq_qdepth`               | `bit<19>` | 入队时的队列深度，单位为报文数，Egress 读取            |
+| `deq_timedelta`            | `bit<32>` | 排队时间，Egress 读取                                  |
+| `deq_qdepth`               | `bit<19>` | 出队时的队列深度，单位为报文数，Egress 读取            |
+| `ingress_global_timestamp` | `bit<48>` | 入站时间戳，只读                                       |
+| `egress_global_timestamp`  | `bit<48>` | 开始 Egress 处理的时间戳，Egress 读取                  |
+| `mcast_grp`                | `bit<16>` | Ingress 指定多播组，0 表示不请求多播                   |
+| `egress_rid`               | `bit<16>` | 多播复制节点的 replication ID，Egress 读取             |
+| `checksum_error`           | `bit<1>`  | 校验和验证失败时为 1，Ingress 读取                     |
+| `parser_error`             | `error`   | Parser 的错误结果，无错误时为 `error.NoError`          |
+| `priority`                 | `bit<3>`  | 入队时选择优先级队列                                   |
 
 队列和时间戳字段通过头文件中的 `@alias` 对应到 BMv2 内部字段，程序通过 `v1model.p4` 使用这组映射。
 
@@ -150,7 +150,7 @@ control Deparser<H>(packet_out packet, in H hdr);
 
 ### 11.4.2 出端口、多播与丢弃
 
-丢包端口默认是 511，可以通过 `--drop-port` 修改。程序宜调用 `mark_to_drop(sm)`，避免把 511 固定写入通用逻辑。
+丢包值默认为 511。若要改为 7，可以在 `simple_switch` 启动命令的 JSON 参数后加 `-- --drop-port 7`。P4 程序调用 `mark_to_drop(sm)` 即可使用交换机当前的丢包值。
 
 `mcast_grp` 为非零值时，目标查找控制平面配置的多播组，按组内复制节点产生副本。没有有效复制节点时，不产生输出。`egress_rid` 取自复制节点的 RID 配置，同一个节点发往多个端口时，这些副本使用相同的 RID。
 
@@ -162,7 +162,9 @@ control Deparser<H>(packet_out packet, in H hdr);
 extern void mark_to_drop(inout standard_metadata_t standard_metadata);
 ```
 
-该调用将 `egress_spec` 设为目标的丢包值，并清零 `mcast_grp`，随后继续执行代码。后续赋值仍可能改变报文去向。要停止当前控制调用链，可在调用后执行 `exit`，见 [7.7 节](./07-控制块与动作.md#77-noaction-与-mark_to_drop)。
+该调用将 `egress_spec` 设为目标的丢包值，并清零 `mcast_grp`，随后继续执行代码。将 `egress_spec` 改为普通端口时，Ingress 会按新端口入队，Egress 会恢复从已选端口输出。在 Ingress 中将 `mcast_grp` 改为有复制节点的组号，也可恢复多播。
+
+要在标记丢弃后结束当前控制调用链，可执行 `exit`，见 [7.7 节](./07-控制块与动作.md#77-noaction-与-mark_to_drop)。
 
 与克隆、重提交等请求同时出现时，各请求按 11.5.8 节的顺序处理。
 
