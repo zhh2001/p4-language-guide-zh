@@ -158,8 +158,8 @@ meter_set_rates MyIngress.per_flow_meter 0 0.001:10 0.002:20
 
 | 配置接口                | packets meter 的速率单位 | bytes meter 的速率单位 |
 | ----------------------- | ------------------------ | ---------------------- |
-| `simple_switch_CLI`     | 报文/微秒               | 字节/微秒             |
-| P4Runtime `MeterConfig` | 报文/秒                 | 字节/秒               |
+| `simple_switch_CLI`     | 报文/微秒                | 字节/微秒              |
+| P4Runtime `MeterConfig` | 报文/秒                  | 字节/秒                |
 
 同一速率改用 P4Runtime 配置时，CLI 的速率值乘以 100 万。突发容量继续使用报文数或字节数。
 
@@ -489,7 +489,9 @@ p4test --std p4-16 extern-acl.p4
 p4c-bm2-ss --std p4-16 --arch v1model -o extern-acl.json extern-acl.p4
 ```
 
-交换机启动并绑定输入端口和端口 2 后，向 `simple_switch_CLI` 输入以下命令。第一条允许指定子网间的 UDP，第二条以更高优先级拒绝源地址 `10.0.1.9`：
+可沿用第 14 章的两条 veth 链路，用 `extern-acl.json` 启动 `simple_switch`，绑定端口 1 和 2。[创建链路](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth) [启动命令](./14-BMv2编译与运行.md#1431-simple_switch)
+
+在 `simple_switch_CLI` 中配置两条规则。第一条允许从 `10.0.1.0/24` 发往 `10.0.2.0/24` 的 UDP，第二条以更高优先级拒绝其中源地址为 `10.0.1.9` 的报文。
 
 ```text
 table_add MyIngress.acl MyIngress.acl_permit 10.0.1.0&&&255.255.255.0 10.0.2.0&&&255.255.255.0 17 => 10
@@ -498,7 +500,7 @@ table_add MyIngress.acl MyIngress.acl_drop 10.0.1.9&&&255.255.255.255 10.0.2.0&&
 
 CLI 命令末尾的 10 和 5 是表项优先级，数值较小者优先，因此重叠时拒绝规则获选。这与 P4Runtime 的数值方向不同，见 [8.8 节](./08-匹配动作表.md#88-表项优先级)。
 
-记录每次 `table_add` 返回的表项句柄。新建空表的本机实验中，两条规则分别得到 0、1，可据此读取直接计数器，miss 使用独立索引 0：
+读取直接计数器时，使用 `table_add` 返回的表项句柄。以下以允许规则的句柄为 0、拒绝规则的句柄为 1 为例。未命中计数使用独立的 `acl_miss[0]`。
 
 ```text
 counter_read MyIngress.acl_ctr 0
@@ -506,16 +508,40 @@ counter_read MyIngress.acl_ctr 1
 counter_read MyIngress.acl_miss 0
 ```
 
-| 输入条件                                             | 处理结果与统计                                  |
-| ---------------------------------------------------- | ----------------------------------------------- |
-| 有效 UDP，源 `10.0.1.1`、目的 `10.0.2.2`、TTL 大于 1 | 命中允许规则并更新计数，从端口 2 转发，TTL 减 1 |
-| 同上，但源地址为 `10.0.1.9`                          | 命中拒绝规则，更新该表项计数后丢弃              |
-| 有效报文但没有匹配的 ACL 规则                        | 执行默认拒绝，更新 `acl_miss[0]`                |
-| 解析错误、校验和错误、非 IPv4 或 TTL 不足            | 在 ACL 前丢弃，不更新这三个 ACL 统计值          |
+从仓库根目录运行以下命令，在 `p14h1` 发送四个 128 字节的 Ethernet 帧。发包前后各读取一次计数器，并在 `p14s2` 抓包核对转发结果。[Python 环境](./01-环境搭建.md#133-python-解释器与依赖)
 
-ACL 计数随表项命中自动更新。允许规则的计数记录通过 ACL 的次数，即使报文随后因路由未命中或后续阶段的处理而丢弃，这次计数也仍然保留。
+```bash
+sudo ip netns exec p14h1 build/p4-tools/bin/python - <<'PY'
+from scapy.all import Ether, IP, Raw, TCP, UDP, sendp
 
-本机已验证重叠规则、默认拒绝、输入错误、分片和填充保留，并逐字节核对转发输出。另加一条指向路由未覆盖网段的允许规则后，也确认了 ACL 计数增加而报文仍被路由表丢弃的情况。
+def frame(src, transport, ttl=64, dst="10.0.2.2"):
+    packet = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+    packet = packet / IP(src=src, dst=dst, ttl=ttl) / transport
+    return packet / Raw(b"\x5a" * (128 - len(packet)))
+
+sendp([
+    frame("10.0.1.1", UDP(dport=9000)),
+    frame("10.0.1.9", UDP(dport=9000)),
+    frame("10.0.1.1", TCP(dport=9000)),
+    frame("10.0.1.1", UDP(dport=9000), ttl=1),
+], iface="eth0", verbose=False)
+PY
+```
+
+| 发包顺序 | 源地址与协议            | 处理结果                                   | 计数变化                               |
+| -------- | ----------------------- | ------------------------------------------ | -------------------------------------- |
+| 1        | `10.0.1.1`，UDP，TTL 64 | 从端口 2 转发，改写 MAC 和校验和，TTL 减 1 | 允许规则增加 1 个报文和 128 字节       |
+| 2        | `10.0.1.9`，UDP，TTL 64 | 命中拒绝规则后丢弃                         | 拒绝规则增加 1 个报文和 128 字节       |
+| 3        | `10.0.1.1`，TCP，TTL 64 | ACL 未命中，执行默认拒绝                   | `acl_miss[0]` 增加 1 个报文和 128 字节 |
+| 4        | `10.0.1.1`，UDP，TTL 1  | 在 ACL 前丢弃                              | 三个计数单元均无增量                   |
+
+要观察 ACL 允许后在路由阶段丢弃的情况，增加一条允许发往 `10.0.3.2` 的规则。
+
+```text
+table_add MyIngress.acl MyIngress.acl_permit 10.0.1.0&&&255.255.255.0 10.0.3.2&&&255.255.255.255 17 => 15
+```
+
+将前面的发送列表改成一帧 `frame("10.0.1.1", UDP(dport=9000), dst="10.0.3.2")`，重新发包。用新增规则的句柄读取直接计数器，可见它增加 1 个报文和 128 字节。固定路由表没有匹配项，端口 2 无输出。
 
 ## 12.16 本章小结
 
