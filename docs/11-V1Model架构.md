@@ -215,7 +215,9 @@ hash(bucket, HashAlgorithm.crc32, 32w0,
      { hdr.ethernet.src, hdr.ethernet.dst }, 32w8);
 ```
 
-结果落在 0 到 7 之间。一般而言，`max >= 1` 时结果范围为 `[base, base + max - 1]`，`max == 0` 时结果为 `base`。应选择足以容纳结果的位宽，并保证参与计算的字段已初始化。
+`base` 是起始桶号，`max` 是桶数。设 `H` 为算法对 `data` 的计算结果，`max > 0` 时桶号为 `base + H % max`。上例的桶号为 0~7，`base = 10`、`max = 3` 时则为 10~12。`base` 和 `max` 都可以在运行时给出。`max = 0` 时使用 `base`，BMv2 会记录警告。
+
+BMv2 读取 `base` 和 `max` 的低 64 位，用 64 位无符号运算计算桶号，再按 `result` 的位宽写回。例如，`base = 250`、`max = 16` 时，余数为 13 就会得到桶号 263，写入 `bit<8>` 后只保留低 8 位，结果为 7。要保留完整桶范围，`base`、`max` 和最大桶号都须能用 64 位无符号整数表示，`result` 也须能容纳最大桶号。[BMv2 的哈希结果写回](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/primitives.cpp#L318-L335)
 
 ### 11.5.4 `random`
 
