@@ -95,7 +95,7 @@ RPC 接口见 [P4Runtime v1.4.1 规范](https://p4lang.github.io/p4runtime/spec/
 
 P4Runtime 通过 `ValueSetEntry` 的 `MODIFY` 整体替换成员，成员数受 P4Info 的 `size` 限制。见 [P4Runtime v1.4.1 第 9.6 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)。
 
-本机 BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`。修改 `ValueSetEntry` 时，RPC 外层为 `UNKNOWN`，更新详情中的状态为 `UNIMPLEMENTED`。因此[第 13 章的值集合实验](./13-注解与高级特性.md#1372-thrift-cli-配置与验证)用 Thrift 配置成员。批量错误的读取方法见 [15.9 节](#159-错误处理与常见陷阱)。
+BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`。修改这两类实体时，RPC 外层为 `UNKNOWN`，更新详情中的状态为 `UNIMPLEMENTED`。寄存器与值集合实验使用 Thrift CLI 配置。[寄存器读写](./12-外部对象Extern.md#1261-元素类型与读写) [值集合配置](./13-注解与高级特性.md#1372-thrift-cli-配置与验证) [批量错误详情](#159-错误处理与常见陷阱)
 
 ## 15.4 Python 客户端环境
 
