@@ -381,18 +381,24 @@ random(sample, 16w0, 16w100);
 
 ## 12.13 自定义 extern 的实现边界
 
-自定义 extern 需要编译器识别或保留其接口，并由目标提供实现。软件目标可以用宿主语言实现，硬件目标则可将其映射到专门电路。
+`p4test` 检查自定义 extern 的声明和调用。对于没有专用转换的 extern，`p4c-bm2-ss` 默认报错。启用 `--emit-externs` 后，BMv2 JSON 会记录对象实例和构造参数，并在动作中写入调用所用的原语。通用导出支持整数常量和字符串构造实参。[BMv2 后端的 extern 导出](https://github.com/p4lang/p4c/blob/v1.2.5.17/backends/bmv2/common/extern.cpp#L45-L114)
 
-语言还允许 extern 声明 `abstract` 方法，由 P4 程序在实例化时提供这些方法的实现，支持范围由目标确定。
+以 BMv2 的 `custom_extern` 示例为例，C++ 代码用 `BM_REGISTER_EXTERN` 注册 `CustomCounter` 类型，用 `BM_REGISTER_EXTERN_METHOD` 注册对象方法，用 `BM_REGISTER_EXTERN_FUNCTION` 注册独立函数 `custom_set`。JSON 中的 `_CustomCounter_read` 原语接收实例和方法实参，`custom_set` 原语直接使用函数名。[BMv2 的 custom_extern 示例](https://github.com/p4lang/behavioral-model/blob/1.15.8/examples/custom_extern/README.md)
 
-BMv2 的 [custom_extern 示例](https://github.com/p4lang/behavioral-model/tree/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/examples/custom_extern)展示了一种实现路径：
+使用目标配套的 BMv2 头文件，在示例目录编译 P4 程序和共享库，再启动交换机装载它们。
 
-1. 在 P4 中声明对象或函数接口。
-2. 用 C++ 实现并通过 BMv2 的注册宏登记，编译为共享库。
-3. 使用 `p4c-bm2-ss --emit-externs` 生成保留相应 extern 信息的 JSON。
-4. 启动 `simple_switch` 时，在目标参数分隔符 `--` 后使用 `--load-modules=路径/definition.so` 加载共享库。
+```bash
+p4test --std p4-16 example.p4
+p4c-bm2-ss --std p4-16 --emit-externs -o example.json example.p4
+make -C extern_lib
+simple_switch example.json -- --load-modules=./extern_lib/definition.so
+```
 
-上述过程通过共享库扩展现有的 `simple_switch`，参数映射和实现方式遵循目标的扩展接口。
+`simple_switch` 先加载共享库，再解析 JSON 中的 extern。缺少所需的类型、方法或函数注册时，交换机在装载阶段报错。按示例在启动命令中绑定端口 0 和 1 后，可从端口 0 输入报文，在端口 1 检查 Ethernet 头之后的前三个字节 `bd 11 01`。
+
+P4 允许在对象实例的初始化器中实现 `abstract` 方法。
+
+BMv2 的通用导出不包含初始化器中的 P4 回调体。实测改变回调体后，生成的 JSON 相同，交换机只执行共享库中注册的方法。
 
 ## 12.14 语言、架构与目标各自规定什么
 
