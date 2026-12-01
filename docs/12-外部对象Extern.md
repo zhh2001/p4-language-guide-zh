@@ -328,14 +328,27 @@ struct metadata {
 
 ## 12.11 重提交与重循环
 
-| 接口                                   | 调用位置 | 重新送入 Parser 的内容                              |
-| -------------------------------------- | -------- | --------------------------------------------------- |
-| `resubmit_preserving_field_list(1)`    | Ingress  | 本轮解析开始时的报文字节，不含 Ingress 对报头的修改 |
-| `recirculate_preserving_field_list(1)` | Egress   | 本轮校验和更新和反解析之后的报文字节                |
+在 Ingress 调用 `resubmit_preserving_field_list(1)` 可请求重提交，在 Egress 调用 `recirculate_preserving_field_list(1)` 可请求重循环。索引 1 选择用户元数据中标有 `@field_list(1)` 的字段。报文字节、字段取值时机和实例类型见 [11.5.7 节](./11-V1Model架构.md#1157-重提交与重循环)。
 
-索引 1 选择用户元数据中带有 `@field_list(1)` 的字段。调用记录请求，在相应处理阶段结束后按请求的优先顺序决定去向。
+下面用用户元数据限制重循环次数。在 BMv2 上，普通入站报文的 `recirculations` 初始值为 0。
 
-程序必须设置终止条件，并在 Parser 初始化时保留用于限制次数的循环计数。详细规则见 [11.5.7 节](./11-V1Model架构.md#1157-重提交与重循环)。
+```p4
+struct metadata {
+    @field_list(1)
+    bit<8> recirculations;
+}
+```
+
+在 Egress 的 `apply` 中检查计数，最多请求两次重循环。
+
+```p4
+if (meta.recirculations < 2) {
+    recirculate_preserving_field_list(1);
+    meta.recirculations = meta.recirculations + 1;
+}
+```
+
+重循环后若继续普通单播，Egress 中的 `sm.instance_type` 仍为 0。循环次数以保留的计数为准，Parser 初始化时应保留该字段。
 
 ## 12.12 `random`
 

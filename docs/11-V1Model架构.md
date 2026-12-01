@@ -247,10 +247,10 @@ mirroring_add 100 3
 
 P4 程序再在 Ingress 调用 `clone(CloneType.I2E, 100)`。镜像会话也可以通过 `mirroring_add_mc` 关联一个已用 `mc_*` 命令配置好的多播组。
 
-| 操作            | 调用位置 | 副本起点与报头内容                                                         |
-| --------------- | -------- | -------------------------------------------------------------------------- |
-| `CloneType.I2E` | Ingress  | 从本轮 Parser 的输入字节重新解析，随后直接进入 Egress                     |
-| `CloneType.E2E` | Egress   | 继承本轮 Egress 结束时的报头字段值和有效位，直接再次执行 Egress             |
+| 操作            | 调用位置 | 副本起点与报头内容                                              |
+| --------------- | -------- | --------------------------------------------------------------- |
+| `CloneType.I2E` | Ingress  | 从本轮 Parser 的输入字节重新解析，随后直接进入 Egress           |
+| `CloneType.E2E` | Egress   | 继承本轮 Egress 结束时的报头字段值和有效位，直接再次执行 Egress |
 
 副本继续输出时，在自己的 Egress 之后执行校验和更新与反解析。
 
@@ -285,23 +285,21 @@ BMv2 忽略 `receiver` 的数值。用命名结构体作为 `T` 时，编译器�
 
 ### 11.5.7 重提交与重循环
 
-当前接口使用字段列表索引：
-
 ```p4
 extern void resubmit_preserving_field_list(bit<8> index);
 extern void recirculate_preserving_field_list(bit<8> index);
 ```
 
-| 操作                                | 调用位置 | 再次进入 Parser 的字节                                    |
-| ----------------------------------- | -------- | --------------------------------------------------------- |
-| `resubmit_preserving_field_list`    | Ingress  | 本轮解析开始时的原报文字节，丢弃本轮 Ingress 对报头的修改 |
-| `recirculate_preserving_field_list` | Egress   | 经本轮校验和更新和 Deparser 输出后的报文字节              |
+| 操作                                | 调用位置 | 再次进入 Parser 的字节                     | Parser/Ingress 的 `instance_type` |
+| ----------------------------------- | -------- | ------------------------------------------ | --------------------------------- |
+| `resubmit_preserving_field_list`    | Ingress  | 本轮 Parser 收到的报文字节                 | 6（`RESUBMIT`）                   |
+| `recirculate_preserving_field_list` | Egress   | 本轮更新校验和、执行 Deparser 后的报文字节 | 4（`RECIRC`）                     |
 
-调用这两个接口会记录请求，分别在 Ingress 或 Egress 结束时转入后续路径。`index` 为编译期确定的 `bit<8>` 值，选择用户元数据中标记为 `@field_list(index)` 的字段，保留值分别取自 Ingress 或 Egress 结束时。
+重提交丢弃本轮 Ingress 对报头的修改。若报文已经重循环过，重提交恢复的是最近一次进入 Parser 时的字节。重循环则把本轮 Deparser 输出的有效报头和剩余负载交回 Parser。[BMv2 重提交路径](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L600-L623) [BMv2 重循环路径](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L744-L771)
 
-本机头文件将旧的 `resubmit<T>(data)`、`recirculate<T>(data)` 标为弃用，示例采用上面的字段列表接口。两种路径都在目标内部将报文交回 Parser。
+`index` 是编译期确定的 `bit<8>` 值，选择用户元数据中带有对应 `@field_list` 标记的字段。两种调用都记录请求，分别保留 Ingress 或 Egress 结束时的字段值，其余用户元数据在再次解析前重置。同一次 Ingress 或 Egress 执行中多次调用时，只采用最后一次指定的索引。
 
-程序必须设置终止条件，例如检查进入 Ingress 时的实例类型，或使用保留的计数元数据限制次数。Parser 的初始化不能再无条件清掉这个计数。
+两条路径都需要终止条件。例如，只对普通入站报文重提交一次，可在 Ingress 检查 `sm.instance_type == 0`。用字段列表保留重循环计数的写法见 [12.11 节](./12-外部对象Extern.md#1211-重提交与重循环)。
 
 ### 11.5.8 多种请求同时出现时
 
@@ -332,7 +330,7 @@ Egress 结束时先处理克隆，再判断原副本是否丢弃。未丢弃且�
 
 这些名称来自目标的 C++ 枚举。P4 程序需要比较实例类型时，应按表中的数值声明所用常量。
 
-`instance_type` 随处理阶段变化。本机实验中，值为 4 或 6 的报文再次完成 Ingress、选择普通单播后，进入 Egress 时变为 0。若 Egress 还需要知道此前经历过重提交或重循环，应在 Ingress 将该信息写入用户元数据。
+重提交或重循环后的报文若选择普通单播，BMv2 在入队前将 `instance_type` 设为 0。若 Egress 需要识别此前的处理路径，可在 Ingress 将类型写入用户元数据。[BMv2 的普通单播入队](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L636-L646)
 
 ## 11.7 完整示例：固定 IPv4 路由实验
 
@@ -496,7 +494,7 @@ p4c-bm2-ss --std p4-16 --arch v1model -o v1model-demo.json v1model-demo.p4
 | 校验和与 Deparser 块 | 校验和块仅支持对应的校验和调用、块语句和 `return`，Deparser 的报头输出顺序在编译期确定               |
 | 性能与资源           | BMv2 用于软件功能验证，迁移到硬件时另行核对流水线阶段、存储资源和吞吐量                              |
 
-需要跨克隆、重提交或重循环保存原始入端口等信息时，应在首次 Ingress 中将其写入用户元数据，并用 `@field_list` 标记。本机重提交和重循环路径会重置标准元数据，`ingress_port` 在再次进入 Parser 时为 0，原始物理入端口应从保留的用户元数据读取。
+BMv2 重提交和重循环后，Parser 与 Ingress 读到的 `sm.ingress_port` 为 0。需要跨克隆、重提交或重循环保留原入端口时，在首次 Ingress 将它写入用户元数据，并用 `@field_list` 标记该字段。后续处理从该字段读取原入端口。
 
 ## 11.9 本章小结
 
