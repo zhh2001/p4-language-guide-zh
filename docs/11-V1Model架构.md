@@ -247,14 +247,16 @@ mirroring_add 100 3
 
 P4 程序再在 Ingress 调用 `clone(CloneType.I2E, 100)`。镜像会话也可以通过 `mirroring_add_mc` 关联一个已用 `mc_*` 命令配置好的多播组。
 
-| 操作            | 调用位置 | 副本起点与报头内容                                                             |
-| --------------- | -------- | ------------------------------------------------------------------------------ |
-| `CloneType.I2E` | Ingress  | 使用本轮 Parser 开始时的报文字节，BMv2 重新解析后进入 Egress，跳过用户 Ingress |
-| `CloneType.E2E` | Egress   | 使用该次 Egress 结束时的报头状态，再执行一次 Egress                            |
+| 操作            | 调用位置 | 副本起点与报头内容                                                         |
+| --------------- | -------- | -------------------------------------------------------------------------- |
+| `CloneType.I2E` | Ingress  | 从本轮 Parser 的输入字节重新解析，随后直接进入 Egress                     |
+| `CloneType.E2E` | Egress   | 继承本轮 Egress 结束时的报头字段值和有效位，直接再次执行 Egress             |
+
+副本继续输出时，在自己的 Egress 之后执行校验和更新与反解析。
 
 原报文继续按自己的路径处理，未配置镜像会话时不产生对应副本。同一次 Ingress 或 Egress 执行中多次调用克隆接口，以最后一次请求的会话和字段列表为准。
 
-`clone` 不保留用户元数据。需要保留字段时，把 `@field_list` 标在用户元数据的字段上，例如用下面的类型替换程序中的 `metadata` 声明：
+`clone` 使用空字段列表。`clone_preserving_field_list` 的 `index` 是编译期常量，选择用户元数据中带有 `@field_list(index)` 的字段。`@field_list(1, 2)` 将一个字段加入两个列表。下面的例子将原入端口加入列表 1。
 
 ```p4
 struct metadata {
@@ -263,9 +265,11 @@ struct metadata {
 }
 ```
 
-Ingress 可先设置 `meta.original_port = sm.ingress_port`，再调用 `clone_preserving_field_list(CloneType.I2E, 100, 1)`。I2E 保留该次 Ingress 结束时的字段值，E2E 保留该次 Egress 结束时的字段值。需要随副本携带的用户元数据字段都应标记到相应列表中。
+在 Ingress 中设置 `meta.original_port = sm.ingress_port`，再调用 `clone_preserving_field_list(CloneType.I2E, 100, 1)`。I2E 取 Ingress 结束时的字段值，E2E 取 Egress 结束时的字段值。
 
-E2E 副本会再次执行 Egress，应根据 `instance_type` 等条件避免无界克隆。
+I2E 重解析时，Parser 通过 `sm.ingress_port` 读取原入端口。重解析结束后，BMv2 重置副本元数据，再写入保留字段和 `instance_type = 1`。在 Egress 使用这个类型值识别 I2E 副本，从保留的 `meta.original_port` 读取原入端口。[BMv2 的 I2E 重解析与字段复制](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L565-L581)
+
+E2E 副本在 Egress 的 `instance_type` 为 2。若只为普通报文请求 E2E 克隆，可在 Egress 中使用条件 `sm.instance_type == 0`。
 
 ### 11.5.6 `digest`
 
