@@ -175,11 +175,11 @@ set_queue_rate 10 2 0
 extern void mark_to_drop(inout standard_metadata_t standard_metadata);
 ```
 
-该调用将 `egress_spec` 设为目标的丢包值，并清零 `mcast_grp`，随后继续执行代码。将 `egress_spec` 改为普通端口时，Ingress 会按新端口入队，Egress 会恢复从已选端口输出。在 Ingress 中将 `mcast_grp` 改为有复制节点的组号，也可恢复多播。
+该调用将 `egress_spec` 设为目标的丢包值，并清零 `mcast_grp`，随后继续执行代码。后续语句可改写这两个字段，改变报文的去向。
 
 要在标记丢弃后结束当前控制调用链，可执行 `exit`，见 [7.7 节](./07-控制块与动作.md#77-noaction-与-mark_to_drop)。
 
-与克隆、重提交等请求同时出现时，各请求按 11.5.8 节的顺序处理。
+与克隆、重提交等请求同时出现时，按 [11.5.8 节](#1158-多种请求同时出现时) 的顺序处理。
 
 ### 11.5.2 校验和验证与更新
 
@@ -303,16 +303,16 @@ extern void recirculate_preserving_field_list(bit<8> index);
 
 ### 11.5.8 多种请求同时出现时
 
-本机 `simple_switch` 在 Ingress 结束时先处理克隆和学习请求，再按以下顺序选择原报文的去向：
+Ingress 结束时，`simple_switch` 先处理 I2E 克隆，再提交 `digest`。镜像副本和摘要的处理独立于原报文的去向。随后按下列顺序检查条件，由第一个满足的条件决定原报文的去向。
 
-1. 已请求重提交：返回 Parser。
-2. 否则，`mcast_grp != 0`：按多播组复制。
-3. 否则，`egress_spec` 为丢包值：丢弃。
-4. 否则：向 `egress_spec` 指定的端口入队。
+1. 已请求重提交，将原报文送回 Parser。
+2. `mcast_grp` 为非零值，按多播组复制。没有有效复制节点时，这一步产生零个多播副本。
+3. `egress_spec` 为丢包值，丢弃原报文。
+4. 其余情况按 `egress_spec` 指定的端口入队。
 
-Egress 结束时先处理克隆，再判断原副本是否丢弃。未丢弃且请求重循环时，在反解析后返回 Parser，否则从既定端口输出。因此，丢弃原报文时仍可产生已请求的镜像副本，Ingress 中的重提交请求也会先于丢弃判断得到处理。
+判断使用 Ingress 结束时的字段值。例如，先调用 `mark_to_drop(sm)`，再写入有效的 `mcast_grp`，此时多播优先于丢弃。[BMv2 的 Ingress 后处理](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L548-L646)
 
-详细顺序见 [BMv2 的处理伪代码](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md#pseudocode-for-what-happens-at-the-end-of-ingress-and-egress-processing)。
+Egress 结束时先处理 E2E 克隆，再检查 `egress_spec`。为丢包值时直接丢弃当前报文，丢弃优先于重循环。其余报文更新校验和并执行 Deparser，有重循环请求时回到 Parser，否则从已选定的 `egress_port` 输出。各多播副本独立执行这一流程。[BMv2 的 Egress 后处理](https://github.com/p4lang/behavioral-model/blob/1.15.8/targets/simple_switch/simple_switch.cpp#L700-L774)
 
 ## 11.6 `instance_type` 的取值与阶段
 
