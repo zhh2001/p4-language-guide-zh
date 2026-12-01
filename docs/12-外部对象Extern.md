@@ -122,13 +122,13 @@ BMv2 的默认动作没有对应的直接计数器。需要统计未命中次数
 
 ### 12.5.1 声明与调用
 
-计量器根据速率和突发容量更新令牌桶状态，返回绿色、黄色或红色，供 P4 程序决定丢弃、修改标记或继续处理。
+计量器按索引保存令牌桶状态，每次调用返回一个颜色，供 P4 程序决定丢弃、修改标记或继续处理。
 
 ```p4
 meter(1024, MeterType.packets) per_flow_meter;
 ```
 
-假定 `meta.flow_id` 为 `bit<32>`、`meta.pkt_color` 为 `bit<8>`，下面语句可放在 Ingress 的 `apply` 中：
+假定 `meta.flow_id` 为 `bit<32>`、`meta.pkt_color` 为 `bit<8>`，在 Ingress 的 `apply` 中检查索引和计量结果。
 
 ```p4
 if (meta.flow_id >= 1024) {
@@ -142,32 +142,32 @@ if (meta.pkt_color == 2) {
 }
 ```
 
-结果类型须为至少 2 位的 `bit<W>`。V1Model 用 0、1、2 分别表示绿、黄、红，头文件也提供 `V1MODEL_METER_COLOR_GREEN` 等宏。该方法没有输入颜色参数，`meta.pkt_color` 原值不参与计量。越界调用不更新 meter 状态，结果值未规定，应由调用前的索引检查排除。
+V1Model 用 0、1、2 分别表示绿、黄、红，结果字段使用至少 2 位的 `bit<W>`。计量使用当前桶状态并覆盖输出字段。本例允许绿色和黄色报文继续处理，丢弃红色报文。
 
-此例允许绿色和黄色报文继续处理，丢弃红色报文。`MeterType.bytes` 按字节计量，本机采用报文实例的入站长度。
+`MeterType.packets` 以报文为单位，每个报文对应 1 个令牌。`MeterType.bytes` 以字节为单位，BMv2 使用当前报文实例的入站字节数。
 
 ### 12.5.2 速率与单位
 
-BMv2 的这组接口使用两个速率、三种颜色。控制平面配置承诺信息速率 CIR、峰值信息速率 PIR，以及对应的突发容量 CBS、PBS。下面的 CLI 命令为索引 0 配置两组“速率:突发量”：
+BMv2 使用承诺桶和峰值桶。`simple_switch_CLI` 按 `CIR:CBS PIR:PBS` 的顺序配置两个桶的速率和容量。下面为索引 0 配置计量参数。
 
 ```text
 meter_set_rates MyIngress.per_flow_meter 0 0.001:10 0.002:20
 ```
 
-对于本节的 packets meter，CIR 为每秒 1000 个报文、CBS 为 10 个报文，PIR 为每秒 2000 个报文、PBS 为 20 个报文。这里的 CLI 速率单位是**报文/微秒**。
+对于本节按报文计量的例子，承诺信息速率 CIR 为每秒 1000 个报文，承诺突发容量 CBS 为 10 个报文。峰值信息速率 PIR 为每秒 2000 个报文，峰值突发容量 PBS 为 20 个报文。
 
 | 配置接口                | packets meter 的速率单位 | bytes meter 的速率单位 |
 | ----------------------- | ------------------------ | ---------------------- |
 | `simple_switch_CLI`     | 报文/微秒               | 字节/微秒             |
 | P4Runtime `MeterConfig` | 报文/秒                 | 字节/秒               |
 
-突发容量分别以报文数或字节数表示，跨接口配置时须先换算速率单位。
+同一速率改用 P4Runtime 配置时，CLI 的速率值乘以 100 万。突发容量继续使用报文数或字节数。
 
-本机未配置的 meter 返回绿色。实验时应先配置速率和突发容量，再分别检查返回颜色和程序据此采取的操作。
+设置速率时，两个桶按各自的容量装满，之后随时间补充令牌。峰值桶令牌不足时返回红色。峰值桶足够但承诺桶不足时返回黄色，只从峰值桶扣除令牌。两个桶都足够时返回绿色，并从两个桶扣除令牌。未配置的计量单元返回绿色。[BMv2 的令牌桶实现](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_sim/meters.cpp#L26-L93)
 
 ### 12.5.3 `direct_meter`
 
-直接计量器绑定表项，由 `read` 接收本次匹配产生的颜色：
+直接计量器通过 `meters` 属性绑定到表，每个普通表项有独立的计量状态。`read` 指定接收颜色的结果字段。
 
 ```p4
 direct_meter<bit<8>>(MeterType.packets) source_meter;
@@ -184,7 +184,7 @@ table metered_sources {
 }
 ```
 
-确认 IPv4 报头有效后，可在 `apply` 中使用：
+确认 IPv4 报头有效后，在 `apply` 中根据命中结果和颜色决定去向。
 
 ```p4
 meta.pkt_color = 0;
@@ -196,9 +196,16 @@ if (metered_sources.apply().hit) {
 }
 ```
 
-本例只对命中表项的报文处理 meter 颜色，未命中时继续后续逻辑。表项速率需要由控制平面单独配置，Thrift CLI 使用表项句柄定位直接资源，P4Runtime 使用对应的表项描述。
+`p4c` 的 BMv2 后端要求表中至少一个动作调用 `read`，同一直接计量器的所有 `read` 都写入同一个字段。命中任意普通表项时，该字段都会收到计量结果，包括执行 `NoAction` 的表项。未命中时，本例保留预设颜色并继续处理。[BMv2 的直接计量调用](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_sim/match_tables.cpp#L102-L108)
 
-本机后端要求至少一个表动作调用 `read`，且同一直接计量器的所有 `read` 调用必须写入同一个结果字段。实际计量发生在表项命中时，即使命中的动作省略 `read`，本机仍会计量并将颜色写入配置好的字段。程序再根据该颜色执行策略。
+为表项配置速率时，Thrift CLI 使用 `table_add` 返回的句柄，P4Runtime 的 `DirectMeterEntry` 使用表项描述。例如，句柄为 0 时可以这样配置和读取。
+
+```text
+meter_set_rates MyIngress.source_meter 0 0.001:10 0.002:20
+meter_get_rates MyIngress.source_meter 0
+```
+
+BMv2 复用已删除表项的槽位时，新表项可能沿用原有速率和剩余令牌。为新表项配置速率会按指定容量重新装满两个桶。[BMv2 的表项槽位与计量状态](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_sim/match_units.cpp#L700-L704)
 
 ## 12.6 `register`：跨报文保存数据
 
