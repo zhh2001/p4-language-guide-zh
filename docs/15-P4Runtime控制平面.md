@@ -114,11 +114,27 @@ BMv2/PI 默认关闭流式错误上报。通过 [PI 的 `ServerConfig`](https://
 | `StreamChannel`               | 双向流式消息                                          |
 | `Capabilities`                | 查询服务端声明的 P4Runtime API 版本                   |
 
-RPC 接口见 [P4Runtime v1.4.1 规范](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)。实测 BMv2 `1.15.0-2bdd0b7b` 的 `Capabilities` 返回 API `1.3.0`。
+BMv2 的 `Capabilities` 实测返回 API `1.3.0`。
 
-`WriteRequest` 默认使用 `CONTINUE_ON_ERROR`，一项失败后仍会处理其他更新。`ROLLBACK_ON_ERROR` 和 `DATAPLANE_ATOMIC` 需要目标支持，本机对这两种模式返回 `UNIMPLEMENTED`。有依赖的操作应分成有明确先后关系的请求，并检查前一步结果。
+`WriteRequest.atomicity` 决定批内失败如何处理，以及报文在更新期间能看到哪些状态。
 
-P4Runtime 通过 `ValueSetEntry` 的 `MODIFY` 整体替换成员，成员数受 P4Info 的 `size` 限制。见 [P4Runtime v1.4.1 第 9.6 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)。
+| 模式                | 批次行为                                                       |
+| ------------------- | -------------------------------------------------------------- |
+| `CONTINUE_ON_ERROR` | 默认模式。每项都尝试执行，成功项生效。报文可能看到中间状态     |
+| `ROLLBACK_ON_ERROR` | 可选。失败时恢复批次开始前的状态，报文可能看到回滚前的中间状态 |
+| `DATAPLANE_ATOMIC`  | 可选。报文只看到批次开始前或成功提交后的状态                   |
+
+BMv2/PI 对两种可选模式都在执行更新前返回 `UNIMPLEMENTED`。实测即使批内每项都有效，表项和计数器也保持原值。默认模式下，通过[逐项错误](#159-错误处理与常见陷阱)确认哪些更新失败，再读回设备状态。
+
+服务端可以重新排列同一批次内的更新。有依赖的操作分成多次 `Write`，收到前一次的成功响应后再发送下一次。例如，先创建组成员，再写入引用这些成员的表项。
+
+`ReadRequest.entities` 可放入多个查询。一条 `ReadResponse` 可以合并多个查询的结果，一个查询的结果也可以分布在多条响应中。重叠查询可能返回重复实体。客户端应遍历整个响应流并检查最终的 RPC 状态。
+
+P4Runtime 服务端应尝试处理 `Read` 批次中的各项查询。任一查询失败时，响应流以 `UNKNOWN` 结束，并附上逐项状态。
+
+BMv2/PI 实测在首个错误处停止，先返回此前读到的实体，再以该错误的状态结束。例如，依次查询表项、寄存器和计数器时，收到了表项，随后流以 `UNIMPLEMENTED` 结束。`google.rpc.Status.details` 中没有逐项结果。
+
+`ValueSetEntry` 的 `MODIFY` 整体替换集合成员，P4Info 的 `size` 给出容量上限。
 
 BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`。修改这两类实体时，RPC 外层为 `UNKNOWN`，更新详情中的状态为 `UNIMPLEMENTED`。寄存器与值集合实验使用 Thrift CLI 配置。[寄存器读写](./12-外部对象Extern.md#1261-元素类型与读写) [值集合配置](./13-注解与高级特性.md#1372-thrift-cli-配置与验证) [批量错误详情](#159-错误处理与常见陷阱)
 
@@ -537,7 +553,7 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 
 ## 15.9 错误处理与常见陷阱
 
-`Write` 的批量错误需要检查 gRPC trailing metadata 中的 `grpc-status-details-bin`。本机重复插入时，RPC 外层为 `UNKNOWN`，其中的 `google.rpc.Status.details` 按更新顺序携带 `p4.v1.Error`，重复项的 `canonical_code` 为 `ALREADY_EXISTS`，成功项为 `OK`。客户端据此定位失败的更新，再读回状态确认结果。
+批内有更新执行失败时，`Write` 的 gRPC 状态为 `UNKNOWN`。从 trailing metadata 的 `grpc-status-details-bin` 解出 `google.rpc.Status` 后，按请求顺序读取 `details` 中的 `p4.v1.Error`。实测按新表项、重复表项、新表项的顺序提交三个 `INSERT`，三个 `canonical_code` 依次为 `OK`、`ALREADY_EXISTS`、`OK`，两条新表项均生效。若整个请求在执行前被拒绝，直接检查 RPC 状态，例如两种可选原子性模式返回的 `UNIMPLEMENTED`。
 
 | 现象                                     | 检查重点                                                          |
 | ---------------------------------------- | ----------------------------------------------------------------- |
