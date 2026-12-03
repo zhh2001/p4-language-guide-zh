@@ -710,14 +710,19 @@ Python 客户端从 `grpc.RpcError.code()` 读取 RPC 状态码，从 `details()
 
 ## 15.10 P4Runtime 与 Thrift 的边界
 
-| 维度             | P4Runtime                                | BMv2 Thrift 接口                             |
-| ---------------- | ---------------------------------------- | -------------------------------------------- |
-| 对象描述         | 以 P4Info 和标准消息为基础               | 以 BMv2 JSON、专用 RPC 和对象名称等为基础    |
-| 客户端           | gRPC 支持的语言及相应绑定                | 同样可编写多语言客户端，CLI 只是其中一种     |
-| 控制器报文与摘要 | 由 StreamChannel 的不同消息承载          | 能力依赖 BMv2 专用机制，不能套用相同消息模型 |
-| 适用考虑         | 跨实现接口、控制器集成，同时核对目标支持 | 本地实验及 BMv2 特定功能                     |
+`simple_switch_grpc` 可以同时提供 P4Runtime 和 Thrift 接口。P4Runtime 用 P4Info 中的 ID 定位表和计数器，通过 `StreamChannel` 传递 PacketIn、PacketOut 和摘要。`simple_switch_CLI` 通过 Thrift 按对象名称和表项句柄操作。[第 14.5.1 节的 Thrift 命令](./14-BMv2编译与运行.md#1451-simple_switch_clithrift)
 
-同一设备上并用两套接口时，应明确各自管理的对象。本机 Thrift 写入会绕过 P4Runtime 服务维护的表项状态，实验中由一种接口管理同一张表。
+用 P4Runtime 向 `MyIngress.dmac` 写入单播表项后，实测同一实例的 Thrift `table_dump` 也能看到该表项。P4Runtime 读取这张表时，从 BMv2 取得匹配键和动作，从 PI 的表项记录取得 `metadata`。
+
+| Thrift 操作 | P4Runtime 读回结果 | 数据面结果 |
+| ----------- | ------------------ | ---------- |
+| 将已有表项的出端口从 2 改为 3 | 动作参数为 3，`metadata` 取自原先的 P4Runtime 记录 | 从端口 3 发出 |
+| 新增一条从端口 2 转发的表项 | 读取该项或整表时，先收到实体，最终以 `INTERNAL` 结束，错误文字为 `Table state out-of-sync with target` | 从端口 2 发出 |
+| 删除已有表项 | 按该键读取时返回空结果 | 后续报文走默认动作 |
+
+索引型计数器实测可由两种接口读到相同的包数和字节数。用 Thrift 新建的多播组可用 `mc_dump` 查看，发包也能验证复制结果。P4Runtime 按组 ID 读取该组时返回 `NOT_FOUND`。
+
+实验中，同一张表的写入统一使用一种接口。排查两种接口并用的实例时，结合读流的最终状态、Thrift 读回结果和出端口报文判断实际转发。读流错误的读取方法见 [15.9 节](#159-错误处理与常见陷阱)。
 
 ## 15.11 本章小结
 
