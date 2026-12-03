@@ -429,7 +429,7 @@ ECMP 根据下一跳接收端收到的帧检查选路结果。默认完成后清
 
 ### 15.6.2 完整 P4 程序
 
-保存为 `build/ch15/cpu.p4`。CPU 报头用 16 位端口字段保持字节对齐，数据平面的端口仍是 9 位，在转换前检查本实验允许的端口 1、2。
+保存为 `build/ch15/cpu.p4`。V1Model 的数据平面端口字段为 9 位。BMv2 要求定长报头的总位宽是 8 的倍数，因此本例的 `cpu_in_t` 和 `cpu_out_t` 各用一个 16 位字段表示端口号。
 
 ```p4
 #include <core.p4>
@@ -469,13 +469,13 @@ control MyIngress(inout headers hdr, inout metadata meta,
             exit;
         }
         received.count((bit<32>)sm.ingress_port);
-        if (sm.ingress_port == CPU_PORT) {
-            if (hdr.cpu_out.egress_port == 1 || hdr.cpu_out.egress_port == 2) {
-                sm.egress_spec = (bit<9>)hdr.cpu_out.egress_port;
+        if (hdr.cpu_out.isValid()) {
+            bit<16> port = hdr.cpu_out.egress_port;
+            if (port == 1 || port == 2) {
+                sm.egress_spec = (bit<9>)port;
             } else {
                 mark_to_drop(sm);
             }
-            hdr.cpu_out.setInvalid();
             exit;
         }
         sm.egress_spec = CPU_PORT;
@@ -500,7 +500,9 @@ V1Switch(MyParser(), MyVerifyChecksum(), MyIngress(), MyEgress(),
          MyComputeChecksum(), MyDeparser()) main;
 ```
 
-编译：
+普通端口的报文从 `start` 直接转到 `accept`，整帧留在未解析的负载中。CPU 端口送入的报文先提取 `cpu_out`，成功后该报头变为有效。Ingress 在计数前检查 `parser_error`，再用 `cpu_out` 的有效位识别下发报文。CPU 报头不足 2 字节时，提取失败，报文在计数前丢弃。
+
+先用 `p4test` 检查程序，再生成 BMv2 JSON 和 P4Info。
 
 ```bash
 p4test --std p4-16 build/ch15/cpu.p4
@@ -514,7 +516,7 @@ p4c-bm2-ss --std p4-16 --arch v1model \
 
 `@controller_header` 描述控制器报文元数据，不会自动完成 P4 程序里的解析和封装。本机服务端把 PacketOut 元数据转换为前置 CPU 报头，再接上 `payload`，从 CPU 端口注入。
 
-Parser 仅在入端口为 510 时提取 `cpu_out`。Ingress 检查 16 位出端口值，确认是 1 或 2 后再转为 9 位，并使该头无效。Deparser 只输出有效的 `cpu_in`，未解析的原始报文负载由 BMv2 保留。先检查再转换，可避免将 513 等值截断成端口 1。
+Parser 提取 `cpu_out` 时消耗前置的两个字节。Ingress 确认 16 位出端口值是 1 或 2 后才转换成 9 位，避免把 513 等值截断成端口 1。发往数据端口时，`cpu_in` 保持无效，Deparser 跳过该报头，BMv2 把未解析的负载按原字节输出。
 
 PacketOut 应按 P4Info 中的字段 ID 和位宽提供完整的元数据。实测漏掉 `egress_port` 时，BMv2/PI 将该字段补为 0 并从 CPU 端口注入，随后由本例 Ingress 丢弃。对于元数据匹配的 PacketOut，用目标端口抓包确认发送结果。流式错误见 [15.2.4 节](#1524-streamchannel)。
 
