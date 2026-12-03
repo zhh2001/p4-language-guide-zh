@@ -657,15 +657,20 @@ P4Runtime 将省略 `data` 的 `MODIFY` 定义为保留原值，并允许省略 
 
 学习的目标是根据源 MAC 和入端口更新目的 MAC 转发表，使后续发往该 MAC 的报文能够选择正确的出端口。
 
-一个基于 Digest 的流程可以这样组织：
+1. 主控从当前 P4Info 查找 Digest ID，用 `INSERT` 写入对应的 `DigestEntry` 启用上报。用 `MODIFY` 更改配置，用 `DELETE` 停止上报。
+2. P4 程序在需要学习时生成包含源 MAC 和入端口的记录。主控收到 `DigestList` 后，按 P4Info 中的记录类型和字段顺序解码 `data`。[第 12.9 节的 `digest` 示例](./12-外部对象Extern.md#129-digest向控制平面报告数据)
+3. 把学到的源 MAC 作为目的 MAC 表项的键，把入端口写入转发动作。未命中的帧可以沿用 `02-l2-switch` 的泛洪路径。
+4. 处理完列表后，在同一条 `StreamChannel` 发送 `DigestListAck`，填入该列表的 `digest_id` 和 `list_id`。
 
-1. 控制器依据 P4Info 中的 Digest ID，用 `DigestEntry` 启用并配置批量大小、等待时间和确认超时。
-2. P4 程序在需要学习时发送包含源 MAC 与入端口的结构化摘要。控制器从 `DigestList.data` 读取数据，不从 PacketIn 的 `payload` 读取它。
-3. 控制器更新目的 MAC 转发表。若程序另有用于抑制重复通知的源地址表，也要更新那张表，并处理 MAC 地址迁移。
-4. 处理完相应列表后，发送包含 `digest_id` 和 `list_id` 的 `DigestListAck`，供服务端管理摘要缓存与去重状态。
-5. 为未知目的地址和 ARP 安排泛洪、转发或丢弃策略，使用多播时配置复制组。
+每批记录应互异。`max_list_size` 限制批内条数，`max_timeout_ns` 限制首条待发记录的等待时间。达到批量上限或等待时间后，服务端尽力发送一批。`ack_timeout_ns` 控制已上报记录在去重缓存中的保留时间。收到匹配的确认或缓存到期后，数据平面再次生成的相同记录可以进入新批次。
 
-仓库 `02-l2-switch` 使用静态配置，实现学习功能时可在此基础上扩展 P4 程序和控制器。
+在数据平面抑制已学到的记录时，要识别 MAC 迁移，学习表的匹配条件还需区分入端口。实测仅以源 MAC 命中 `NoAction` 时，该 MAC 换到另一个端口也会命中，控制器收不到这次迁移的记录。
+
+BMv2/PI 实测攒批和去重的等待时间都可能超过配置。将 `max_list_size` 设为 2、`max_timeout_ns` 设为 0.8 秒，单条记录在约 2.4 秒后上报。将 `ack_timeout_ns` 设为 0.7 秒，约 0.9 秒后再次生成的同一记录仍被去重。
+
+`ack_timeout_ns = 0` 关闭已上报记录的去重缓存。此时 BMv2/PI 实测在 `max_list_size = 2` 的配置下送出一批 4 条记录，其中两条相同。
+
+可以用三次 `ping` 比较确认前后的上报结果。[P4Runtime 中文教程的 Digest 事件上报实验](https://github.com/zhh2001/p4runtime-cn-labs/blob/main/labs/08-digest/README.md)
 
 ## 15.8 多控制器与主备
 
