@@ -532,9 +532,9 @@ Parser 提取 `cpu_out` 时消耗前置的两个字节。Ingress 确认 16 位�
 
 ### 15.6.4 PacketIn 的封装与计数
 
-普通端口收到的报文被送到 510。Egress 设置 `cpu_in` 的有效位和入端口，Deparser 将它放在原始报文字节之前。本机服务端依据 P4Info 剥离该前缀，形成 PacketIn 的 `metadata` 与 `payload`。
+普通端口收到的报文被送到 CPU 端口 510。Egress 将 `cpu_in` 标为有效并写入原入端口，Deparser 把这个 2 字节报头加在原始帧前。BMv2/PI 按 P4Info 中的 `packet_in` 定义读取这两个字节，将字段 ID 和编码后的入端口值放入 `metadata`，将原始帧完整放入 `payload`。例如，入端口 1 对应的元数据值是 `b"\x01"`。
 
-`MyIngress.received` 按入端口统计通过本例 Parser 错误检查的报文。例如，主机 1 发出一帧，控制器再将它送回交换机从端口 2 输出，索引 1 和 510 各增加 1，分别记录主机输入与 CPU 输入。
+`MyIngress.received` 按入端口统计通过本例 Parser 错误检查的报文。以主机 1 发往主机 2 的一帧为例，交换机从端口 1 收到帧时，索引 1 加 1，随后控制器收到 PacketIn。控制器发回 PacketOut 后，报文从 CPU 端口再次进入 Ingress，索引 510 加 1，帧再从端口 2 发出。用 `ping` 验证时，请求帧和应答帧分别计数。
 
 ### 15.6.5 Python 中转与计数器读取
 
