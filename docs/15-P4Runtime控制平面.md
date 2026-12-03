@@ -152,7 +152,7 @@ BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`�
 
 ### 15.5.1 编译与启动
 
-命令从仓库根目录执行，仍使用第 14 章的 [L2 程序](../examples/02-l2-switch/l2_switch.p4)：
+从仓库根目录编译第 14 章使用的 [L2 程序](../examples/02-l2-switch/l2_switch.p4)。
 
 ```bash
 mkdir -p build/ch15
@@ -162,7 +162,16 @@ p4c-bm2-ss --std p4-16 --arch v1model \
     examples/02-l2-switch/l2_switch.p4
 ```
 
-按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)创建两台主机、接口与静态邻居项。保留该节的 MAC、IP 和端口映射，停止先前使用这些接口的交换机，再启动：
+后续控制脚本从 `build/ch15` 读取这次编译生成的 BMv2 JSON 和文本 P4Info。
+
+新建拓扑时，按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)的建链命令创建主机、接口和静态邻居项。复用上一章的拓扑时，先停止占用接口的旧交换机，保留主机地址和邻居项。控制脚本按下表的 MAC 和 BMv2 端口写入单播表项。
+
+| 主机    | 主机 `eth0` 的 MAC  | 交换机侧接口 | BMv2 端口 |
+| ------- | ------------------- | ------------ | --------- |
+| `p14h1` | `02:00:00:00:00:01` | `p14s1`      | 1         |
+| `p14h2` | `02:00:00:00:00:02` | `p14s2`      | 2         |
+
+启动前用 `ss -ltn '( sport = :50051 or sport = :9090 )'` 检查 gRPC 的 TCP 50051 和 Thrift 的 TCP 9090 是否空闲。
 
 ```bash
 sudo simple_switch_grpc --device-id 15 --thrift-port 9090 \
@@ -171,9 +180,9 @@ sudo simple_switch_grpc --device-id 15 --thrift-port 9090 \
     -- --grpc-server-addr 127.0.0.1:50051 --cpu-port 510
 ```
 
-设备 ID 15、gRPC 地址和后续客户端保持一致。端口 510 供 15.6 节的 Packet I/O 使用，不绑定 Linux 接口。本次实验只使用默认 role，并由一个控制器配置设备。
+启动日志会显示两个接口与端口的绑定，以及 `Server listening on 127.0.0.1:50051`。`--no-p4` 让交换机等待控制脚本安装流水线。脚本中的 `DEVICE_ID = 15` 和 `ADDRESS = "127.0.0.1:50051"` 对应启动参数。本次实验由一个控制器使用默认 role 配置设备。
 
-交换机在前台运行，保留这个终端。后续控制脚本在另一终端从仓库根目录运行，Python 解释器和兼容设置仍按 [15.4 节](#154-python-客户端环境)准备。
+`--cpu-port 510` 将逻辑端口 510 用作 CPU 端口，供 [15.6 节](#156-packetinpacketout-与计数器实验)的收发实验使用。保留交换机所在的终端，在另一终端从仓库根目录运行 [15.5.2 节的控制脚本](#1552-完整控制脚本)。
 
 ### 15.5.2 完整控制脚本
 
