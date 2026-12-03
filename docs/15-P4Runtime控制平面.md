@@ -186,7 +186,7 @@ sudo simple_switch_grpc --device-id 15 --thrift-port 9090 \
 
 ### 15.5.2 完整控制脚本
 
-将下面内容保存为 `build/ch15/control.py`。脚本保持仲裁流开放，检查主控响应，通过 P4Info 查找表、动作、字段和参数 ID，写入后遍历 `Read` 的全部响应。
+将下面内容保存为 `build/ch15/control.py`。脚本获得主控身份后安装流水线，从 P4Info 查找 ID，再写入两条单播表项。读回时遍历整个响应流，按 ID 和数值核对表项。
 
 ```python
 from contextlib import contextmanager
@@ -196,6 +196,7 @@ import threading
 
 import grpc
 from google.protobuf import text_format
+from google.rpc import code_pb2, status_pb2
 from p4.config.v1 import p4info_pb2
 from p4.v1 import p4runtime_pb2 as pb
 from p4.v1 import p4runtime_pb2_grpc as rpc
@@ -205,11 +206,17 @@ DEVICE_ID = 15
 
 
 def named(items, name):
-    return next(item for item in items if item.preamble.name == name)
+    item = next((item for item in items if item.preamble.name == name), None)
+    if item is None:
+        raise ValueError(f"P4Info 中找不到对象 {name}")
+    return item
 
 
 def field(items, name):
-    return next(item for item in items if item.name == name)
+    item = next((item for item in items if item.name == name), None)
+    if item is None:
+        raise ValueError(f"P4Info 中找不到字段或参数 {name}")
+    return item
 
 
 def uint_bytes(value, bitwidth):
@@ -270,10 +277,14 @@ def require_primary(message, election=(0, 1)):
     if not message.HasField("arbitration"):
         raise RuntimeError("尚未收到仲裁响应")
     update = message.arbitration
-    if (update.device_id != DEVICE_ID or not update.HasField("status")
-            or update.status.code != 0
+    if not update.HasField("status"):
+        raise RuntimeError("仲裁响应缺少状态")
+    if update.status.code != code_pb2.OK:
+        code = code_pb2.Code.Name(update.status.code)
+        raise RuntimeError(f"未获得本设备的主控身份（{code}） {update.status.message}")
+    if (update.device_id != DEVICE_ID or not update.HasField("election_id")
             or (update.election_id.high, update.election_id.low) != election):
-        raise RuntimeError("未获得本设备的主控身份：" + str(update))
+        raise RuntimeError(f"仲裁响应的设备 ID 或选举 ID 与请求不一致\n{update}")
 
 
 def install(stub, prefix, election=(0, 1)):
@@ -292,7 +303,38 @@ def write(stub, updates, election=(0, 1)):
     request = pb.WriteRequest(device_id=DEVICE_ID)
     request.election_id.high, request.election_id.low = election
     request.updates.extend(updates)
-    stub.Write(request, timeout=5)
+    try:
+        stub.Write(request, timeout=5)
+    except grpc.RpcError as error:
+        metadata = dict(error.trailing_metadata() or ())
+        data = metadata.get("grpc-status-details-bin")
+        if error.code() != grpc.StatusCode.UNKNOWN or not data:
+            raise
+
+        failures = []
+        status = status_pb2.Status.FromString(data)
+        for index, detail in enumerate(status.details, start=1):
+            item = pb.Error()
+            if detail.Unpack(item) and item.canonical_code != code_pb2.OK:
+                code = code_pb2.Code.Name(item.canonical_code)
+                failures.append(f"第 {index} 项 {code} {item.message}")
+        if not failures:
+            raise
+        raise RuntimeError("Write 返回 UNKNOWN\n" + "\n".join(failures)) from error
+
+
+def entry_values(entry):
+    action = entry.action.action
+    if (len(entry.match) != 1 or not entry.match[0].HasField("exact")
+            or not entry.action.HasField("action") or len(action.params) != 1):
+        raise ValueError("单播表项应包含一个精确匹配字段和一个直接动作参数")
+    match, = entry.match
+    param, = action.params
+    return (
+        entry.table_id, entry.is_default_action, entry.priority,
+        match.field_id, int.from_bytes(match.exact.value, "big"),
+        action.action_id, param.param_id, int.from_bytes(param.value, "big"),
+    )
 
 
 def main():
@@ -322,15 +364,26 @@ def main():
         entries = []
         for response in stub.Read(request, timeout=5):
             entries.extend(entity.table_entry for entity in response.entities)
-        if len(entries) != 2:
-            raise RuntimeError("读回表项数量与本次配置不一致")
+        expected = sorted(entry_values(update.entity.table_entry) for update in updates)
+        actual = sorted(entry_values(entry) for entry in entries)
+        if actual != expected:
+            raise RuntimeError("读回的单播表项与写入内容不一致")
         for entry in entries:
             print(entry)
         print("PASS：两条单播表项已写入并读回")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except grpc.FutureTimeoutError:
+        raise SystemExit(f"等待 gRPC 通道超时（{ADDRESS}）") from None
+    except grpc.RpcError as error:
+        raise SystemExit(f"P4Runtime {error.code().name} {error.details()}") from None
+    except (OSError, RuntimeError, ValueError, text_format.ParseError) as error:
+        raise SystemExit(str(error)) from None
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
 ```
 
 从仓库根目录运行。
@@ -339,9 +392,9 @@ if __name__ == "__main__":
 PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/control.py
 ```
 
-成功后打印两条读回的表项并退出，交换机继续保留这些表项。再按第 14 章的方法从两台主机双向 ping，检查两个方向的转发结果。
+读回核对通过后，脚本打印两条单播表项并关闭控制连接，交换机继续使用这些表项。按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)的命令从两台主机双向 ping，检查转发结果。
 
-该程序在新启动的实验实例上完成一次配置。长期运行的客户端应持续处理仲裁状态变化，失去主控后停止写入，主备处理见 15.8 节。
+脚本每次运行都会重新安装流水线，适用于本节的专用实验实例。批量写入失败时，按请求顺序显示失败项的编号和状态，已成功的更新仍会生效。长期运行的客户端应持续处理仲裁状态变化，失去主控后停止写入，见 [15.8 节](#158-多控制器与主备)。
 
 ### 15.5.3 运行仓库中的 ECMP 控制客户端
 
@@ -573,7 +626,7 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 | 现象                                     | 检查重点                                                                              |
 | ---------------------------------------- | ------------------------------------------------------------------------------------- |
 | 无法导入 `p4.v1` 或发生 descriptor 错误  | 用 [1.3.3 节的导入检查](./01-环境搭建.md#133-python-解释器与依赖)核对解释器和环境变量 |
-| `grpc.FutureTimeoutError`                | 检查交换机是否启动，gRPC 地址是否和启动参数一致                                       |
+| 等待 gRPC 通道超时                       | 检查交换机是否启动，gRPC 地址是否和启动参数一致                                       |
 | 建连后写请求被拒绝                       | 仲裁响应是否成功、请求流是否仍开放、设备 ID/role/选举 ID 是否一致                     |
 | `ALREADY_EXISTS` 或 `NOT_FOUND` 更新错误 | 表项是否已存在，选择正确的插入、修改或删除类型                                        |
 | 数值编码错误                             | 大端序、非空字节串、声明位宽、LPM 前缀外位或 ternary 掩码外位                         |
