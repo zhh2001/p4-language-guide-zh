@@ -726,10 +726,16 @@ Python 客户端从 `grpc.RpcError.code()` 读取 RPC 状态码，从 `details()
 
 ## 15.11 本章小结
 
-P4Info 决定对象和数据格式，仲裁决定谁能修改状态，流水线配置决定这些对象由哪个程序实现。保持控制连接、检查逐项结果、读回状态和验证报文，是控制程序正常工作的共同条件。Packet I/O 还要求服务端与 P4 程序对 CPU 头和端口作出一致约定。
+控制器通过 `StreamChannel` 确认主控身份，并持续接收仲裁通知。安装流水线时使用配套的 P4Info 和目标配置，读写表项时按当前 P4Info 查找对象 ID 和字段位宽。批量 `Write` 返回逐项状态时，按请求顺序定位失败项。用 `Read` 核对设备状态时，遍历响应并检查最终 RPC 状态，再用报文验证实际转发。
+
+在 BMv2 的 Packet I/O 实验中，CPU 端口、P4Info 中的控制器元数据和 P4 程序中的 CPU 报头处理需要相互对应。可以结合 PacketIn 的负载、目标端口收到的帧和入端口计数核对中转路径。
 
 ## 15.12 下一步
 
-想继续动手，可以用 [P4Runtime 中文教程](https://github.com/zhh2001/p4runtime-cn-labs)的 P4Net 实验配置计量器，验证多播转发和控制器主备切换。
+P4Runtime 中文教程使用 P4Net 和 BMv2 搭建实验。
 
-进一步实现控制器时，可继续查阅本章引用的协议规范和 Python 绑定。[第 16 章](./16-PSA与TNA简介.md)讨论不同架构的接口，以及迁移数据平面和控制平面时需要重新核对的部分。
+- 读回直接计数器和索引型计数器，配置并核对计量器。[实验 05 · Counter 与 Meter](https://github.com/zhh2001/p4runtime-cn-labs/blob/main/labs/05-resources/README.md)
+- 用成员和组配置 ECMP，在两个接收端抓包验证多播复制。[实验 06 · Action Selector 与 Multicast](https://github.com/zhh2001/p4runtime-cn-labs/blob/main/labs/06-selector-replication/README.md)
+- 观察控制器主备切换，验证接管后的写入权限和 Packet I/O。[实验 07 · Packet I/O 与控制器仲裁](https://github.com/zhh2001/p4runtime-cn-labs/blob/main/labs/07-stream-arbitration/README.md)
+
+下一章比较不同架构的处理接口和报文路径，并用 BMv2 双端口实验验证从 V1Model 迁移到 PSA 时的转发和丢弃行为。[第 16 章 · PSA 与 TNA 简介](./16-PSA与TNA简介.md)
