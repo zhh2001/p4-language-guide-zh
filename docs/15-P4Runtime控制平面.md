@@ -545,6 +545,21 @@ from control import (DEVICE_ID, pb, session, receive, require_primary,
                      install, named, field, uint_bytes)
 
 
+def read_counts(stub, counter_id, index=None):
+    query = pb.ReadRequest(device_id=DEVICE_ID)
+    entry = query.entities.add().counter_entry
+    entry.counter_id = counter_id
+    if index is not None:
+        entry.index.index = index
+
+    counts = {}
+    for response in stub.Read(query, timeout=5):
+        for entity in response.entities:
+            entry = entity.counter_entry
+            counts[entry.index.index] = entry.data.packet_count
+    return counts
+
+
 def main():
     with session() as (stub, outgoing, incoming):
         require_primary(receive(incoming))
@@ -578,13 +593,8 @@ def main():
             outgoing.put(request)
             print("PacketIn 入端口：", port, "负载字节数：", len(message.packet.payload), flush=True)
 
-            query = pb.ReadRequest(device_id=DEVICE_ID)
-            entry = query.entities.add().counter_entry
-            entry.counter_id = counter.preamble.id
-            entry.index.index = port
-            for response in stub.Read(query, timeout=5):
-                for entity in response.entities:
-                    print("该入端口计数：", entity.counter_entry.data.packet_count, flush=True)
+            counts = read_counts(stub, counter.preamble.id, port)
+            print("该入端口计数：", counts[port], flush=True)
 
 
 if __name__ == "__main__":
@@ -602,9 +612,46 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 
 该脚本安装 `cpu` 流水线，会替换 L2 程序并重置转发状态。看到 `READY` 后，保持客户端运行，在第三个终端执行 [14.4.1 节的双向 ping](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)，观察 PacketIn 的入端口、负载长度、计数器值及另一主机的收包结果。Ctrl+C 关闭客户端，这时数据平面仍把主机报文送往 CPU，因此不会继续完成中转。
 
-本节使用的是手工创建的拓扑。实验结束后，还需停止交换机与抓包进程，再按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)删除本次命名空间和接口。
+`read_counts` 用 `CounterEntry.index.index` 指定要读的单元。传入 `0` 会设置外层的 `index` 消息，只读取索引 0。省略参数会让 `index` 消息保持未设置，读取整个数组。本例有 512 个单元。
 
-这里 `CounterEntry.index.index = port` 指定一个索引，省略 `index` 消息表示读取整个数组，显式设置 `index.index = 0` 则只读取索引 0。计数器在读请求期间仍可能更新，多次读取不是一致快照。清零时，用 `MODIFY` 向相应计数器单元写入 0。
+要查看实验留下的计数，先用 Ctrl+C 退出 `packetio.py`，保留交换机运行。把下面的代码保存为 `build/ch15/counters.py`。它重新获得主控身份，查询已安装流水线的 P4Info，读取指定索引和整个数组，最后清零索引 1 的包数并读回。
+
+```python
+from control import DEVICE_ID, pb, session, receive, require_primary, named, write
+from packetio import read_counts
+
+
+with session() as (stub, _, incoming):
+    require_primary(receive(incoming))
+    request = pb.GetForwardingPipelineConfigRequest(
+        device_id=DEVICE_ID,
+        response_type=pb.GetForwardingPipelineConfigRequest.P4INFO_AND_COOKIE,
+    )
+    info = stub.GetForwardingPipelineConfig(request, timeout=5).config.p4info
+    counter_id = named(info.counters, "MyIngress.received").preamble.id
+
+    print("索引 1：", read_counts(stub, counter_id, 1)[1])
+    print("索引 0：", read_counts(stub, counter_id, 0)[0])
+    print("数组单元数：", len(read_counts(stub, counter_id)))
+
+    update = pb.Update(type=pb.Update.MODIFY)
+    entry = update.entity.counter_entry
+    entry.counter_id = counter_id
+    entry.index.index = 1
+    entry.data.packet_count = 0
+    write(stub, [update])
+    print("清零后的索引 1：", read_counts(stub, counter_id, 1)[1])
+```
+
+```bash
+PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/counters.py
+```
+
+BMv2 可以读回包数和字节数，写入时按 P4Info 声明的单位更新。本例的单位是 `PACKETS`，上面的 `MODIFY` 清零包数。有流量时，各次读数可能对应不同的时刻。
+
+P4Runtime 将省略 `data` 的 `MODIFY` 定义为保留原值，并允许省略 `index` 写入整个数组。BMv2/PI 实测省略 `data` 会清零指定单元的包数，整组写入则返回逐项 `UNIMPLEMENTED`。
+
+实验结束后，停止交换机和已启动的抓包进程，再按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)删除本次命名空间和接口。
 
 ## 15.7 典型模式：L2 学习
 
