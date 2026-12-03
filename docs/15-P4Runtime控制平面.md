@@ -144,7 +144,9 @@ BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`�
 
 ## 15.4 Python 客户端环境
 
-本章使用 [第 1 章的 `build/p4-tools` 虚拟环境](./01-环境搭建.md#133-python-解释器与依赖)。运行本章的控制脚本时设置 `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python`，使 P4Runtime 生成模块使用兼容的 protobuf 实现。交互式操作见 [14.5.3 节的 P4Runtime Shell](./14-BMv2编译与运行.md#1453-p4runtime-shell)。
+先按 [1.3.3 节](./01-环境搭建.md#133-python-解释器与依赖)创建 `build/p4-tools` 并运行导入检查。后续脚本从仓库根目录运行，启动命令中的 `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` 会在导入 P4Runtime 生成模块前选择纯 Python 的 protobuf 后端。
+
+导入通过后，按 [15.5.1 节](#1551-编译与启动)启动交换机，再运行 [15.5.2 节的控制脚本](#1552-完整控制脚本)。脚本先等待 gRPC 通道就绪，收到主控仲裁的 `OK` 后才安装流水线。交互式 P4Runtime Shell 的独立安装见 [14.5.3 节](./14-BMv2编译与运行.md#1453-p4runtime-shell)。
 
 ## 15.5 动手：配置 L2 单播表
 
@@ -559,16 +561,17 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 
 批内有更新执行失败时，`Write` 的 gRPC 状态为 `UNKNOWN`。从 trailing metadata 的 `grpc-status-details-bin` 解出 `google.rpc.Status` 后，按请求顺序读取 `details` 中的 `p4.v1.Error`。实测按新表项、重复表项、新表项的顺序提交三个 `INSERT`，三个 `canonical_code` 依次为 `OK`、`ALREADY_EXISTS`、`OK`，两条新表项均生效。若整个请求在执行前被拒绝，直接检查 RPC 状态，例如两种可选原子性模式返回的 `UNIMPLEMENTED`。
 
-| 现象                                     | 检查重点                                                          |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| 无法导入 `p4.v1` 或发生 descriptor 错误  | 当前解释器、生成代码与 protobuf 运行库是否匹配                    |
-| 建连后写请求被拒绝                       | 仲裁响应是否成功、请求流是否仍开放、设备 ID/role/选举 ID 是否一致 |
-| `ALREADY_EXISTS` 或 `NOT_FOUND` 更新错误 | 表项是否已存在，选择正确的插入、修改或删除类型                    |
-| 数值编码错误                             | 大端序、非空字节串、声明位宽、LPM 前缀外位或 ternary 掩码外位     |
-| 写请求部分失败                           | 逐项解析错误并读回状态，不能假定整批回滚                          |
-| PacketIn 收不到                          | CPU 端口配置、P4 路径、CPU 头有效位和 emit 顺序、主控流是否存活   |
-| PacketOut 无输出                         | 元数据 ID 与值、Parser 的 CPU 分支、出端口检查和去头逻辑          |
-| `UNIMPLEMENTED`                          | 服务端对相应 RPC、实体或操作模式的实际支持                        |
+| 现象                                     | 检查重点                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| 无法导入 `p4.v1` 或发生 descriptor 错误  | 用 [1.3.3 节的导入检查](./01-环境搭建.md#133-python-解释器与依赖)核对解释器和环境变量 |
+| `grpc.FutureTimeoutError`                | 检查交换机是否启动，gRPC 地址是否和启动参数一致                                       |
+| 建连后写请求被拒绝                       | 仲裁响应是否成功、请求流是否仍开放、设备 ID/role/选举 ID 是否一致                     |
+| `ALREADY_EXISTS` 或 `NOT_FOUND` 更新错误 | 表项是否已存在，选择正确的插入、修改或删除类型                                        |
+| 数值编码错误                             | 大端序、非空字节串、声明位宽、LPM 前缀外位或 ternary 掩码外位                         |
+| 写请求部分失败                           | 逐项解析错误并读回状态，不能假定整批回滚                                              |
+| PacketIn 收不到                          | CPU 端口配置、P4 路径、CPU 头有效位和 emit 顺序、主控流是否存活                       |
+| PacketOut 无输出                         | 元数据 ID 与值、Parser 的 CPU 分支、出端口检查和去头逻辑                              |
+| `UNIMPLEMENTED`                          | 服务端对相应 RPC、实体或操作模式的实际支持                                            |
 
 重复发送同一个 `INSERT` 会遇到已有表项，发生超时后也可能已有部分操作生效。控制器应先核对设备状态，再决定重试或补偿。配置安装与表项更新分别处理，表项写入失败时按具体错误恢复。
 
