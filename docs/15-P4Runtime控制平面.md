@@ -408,7 +408,7 @@ sudo env P4_ECMP_PYTHON="$PWD/build/p4-tools/bin/python" \
 
 `P4_ECMP_PYTHON` 只控制 [runtime/ctrl.py](../examples/05-ecmp/runtime/ctrl.py) 使用哪个解释器，报文验证仍由 `sudo` 环境中的 `python3` 执行，需要 Linux Python 3.12+。该模式使用 `simple_switch_grpc`，不依赖 `simple_switch_CLI` 或 P4Runtime Shell。其余命令依赖见[示例总览](../examples/README.md#运行前)。
 
-运行脚本重新编译 ECMP，创建一个发送端与两个下一跳接收端，启动自己的交换机实例，再把设备 ID、地址和本次编译产物传给客户端。客户端确认主控身份，安装流水线，先写两个组内成员，再写引用它们的路由。读回三条表项并按字段 ID 和数值核对后退出，运行脚本接着执行与 Thrift 模式相同的逐帧验证。
+运行脚本重新编译 ECMP，创建一个发送端与两个下一跳接收端，启动自己的交换机实例，再把设备 ID、地址和本次编译产物传给客户端。客户端确认主控身份并安装流水线，先用一个请求向 `ecmp_group_to_nh` 写入两条下一跳表项。收到成功响应后，再向 `ipv4_lpm` 写入引用该组的路由。写入失败时，客户端会显示失败阶段和服务端返回的逐项错误。三条表项读回并核对通过后，运行脚本接着执行与 Thrift 模式相同的逐帧验证。
 
 实验默认使用 Thrift 9090 和 gRPC 50051，运行前应结束占用这些端口的前一实验，或按示例 README 更换端口。
 

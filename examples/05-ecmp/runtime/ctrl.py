@@ -14,6 +14,8 @@ import threading
 
 import grpc
 from google.protobuf import text_format
+from google.protobuf.message import DecodeError
+from google.rpc import code_pb2, status_pb2
 from p4.config.v1 import p4info_pb2
 from p4.v1 import p4runtime_pb2 as pb
 from p4.v1 import p4runtime_pb2_grpc as rpc
@@ -81,19 +83,25 @@ def entries(info):
     return members, route
 
 
+def read_uint(value):
+    if not value:
+        raise ValueError("读回的 ECMP 表项包含空字节串")
+    return int.from_bytes(value, "big")
+
+
 def normalized(entry):
     """按 ID 和数值比较，忽略 repeated 字段顺序及合法的前导零差异。"""
     keys = []
     for match in entry.match:
         kind = match.WhichOneof("field_match_type")
         if kind == "exact":
-            keys.append((match.field_id, kind, int.from_bytes(match.exact.value, "big"), 0))
+            keys.append((match.field_id, kind, read_uint(match.exact.value), 0))
         elif kind == "lpm":
-            keys.append((match.field_id, kind, int.from_bytes(match.lpm.value, "big"), match.lpm.prefix_len))
+            keys.append((match.field_id, kind, read_uint(match.lpm.value), match.lpm.prefix_len))
         else:
             raise ValueError(f"读回了非预期的匹配类型：{kind}")
     action = entry.action.action
-    params = sorted((param.param_id, int.from_bytes(param.value, "big")) for param in action.params)
+    params = sorted((param.param_id, read_uint(param.value)) for param in action.params)
     return (entry.table_id, entry.is_default_action, entry.priority,
             tuple(sorted(keys)), action.action_id, tuple(params))
 
@@ -146,12 +154,28 @@ def session(address, device_id, election):
             worker.join(timeout=2)
 
 
-def write(stub, device_id, election, table_entries):
+def write(stub, device_id, election, table_entries, description):
     request = pb.WriteRequest(device_id=device_id)
     request.election_id.low = election
     for entry in table_entries:
         request.updates.add(type=pb.Update.INSERT).entity.table_entry.CopyFrom(entry)
-    stub.Write(request, timeout=5)
+    try:
+        stub.Write(request, timeout=5)
+    except grpc.RpcError as error:
+        messages = [f"{description}失败（{error.code().name}） {error.details()}".rstrip()]
+        metadata = dict(error.trailing_metadata() or ())
+        data = metadata.get("grpc-status-details-bin")
+        if error.code() == grpc.StatusCode.UNKNOWN and data:
+            try:
+                details = status_pb2.Status.FromString(data).details
+            except DecodeError:
+                details = ()
+            for index, detail in enumerate(details, start=1):
+                item = pb.Error()
+                if detail.Unpack(item) and item.canonical_code != code_pb2.OK:
+                    code = code_pb2.Code.Name(item.canonical_code)
+                    messages.append(f"第 {index} 项 {code} {item.message}".rstrip())
+        raise RuntimeError("\n".join(messages)) from error
 
 
 def main():
@@ -177,8 +201,8 @@ def main():
         request.config.p4_device_config = config
         stub.SetForwardingPipelineConfig(request, timeout=5)
         # 两个成员先写成功，再用独立请求安装引用它们的路由。
-        write(stub, args.device_id, args.election_id, members)
-        write(stub, args.device_id, args.election_id, [route])
+        write(stub, args.device_id, args.election_id, members, "写入 ECMP 组表")
+        write(stub, args.device_id, args.election_id, [route], "写入 IPv4 路由")
         read = pb.ReadRequest(device_id=args.device_id)
         for table_id in sorted({route.table_id, members[0].table_id}):
             read.entities.add().table_entry.table_id = table_id
