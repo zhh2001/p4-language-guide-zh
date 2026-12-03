@@ -83,19 +83,25 @@ BMv2/PI 实测把精确匹配值和动作参数中的空串当作 0。两处送�
 
 ### 15.2.4 StreamChannel
 
-`StreamChannel` 是双向流，一个请求或响应通过 `oneof` 区分消息类型：
+`StreamChannel` 是双向 gRPC 流。请求和响应各自通过 `oneof` 指明本条消息的类型。
 
-| 消息                        | 作用                                         |
-| --------------------------- | -------------------------------------------- |
-| `arbitration`               | 声明控制器身份，并接收主控状态变化           |
-| `packet`                    | 请求方向是 PacketOut，响应方向是 PacketIn    |
-| `digest`/`digest_ack`       | 服务端发送结构化摘要列表，客户端确认相应列表 |
-| `idle_timeout_notification` | 通知具有相应配置的表项发生空闲超时           |
-| `error`                     | 报告某些流式请求错误                         |
+| 字段                        | 发送方 | 内容                                                       |
+| --------------------------- | ------ | ---------------------------------------------------------- |
+| `arbitration`               | 双向   | 客户端提交选举 ID，服务端通知仲裁结果                      |
+| `packet`                    | 双向   | 客户端发送 PacketOut，服务端发送 PacketIn                  |
+| `digest`                    | 服务端 | 发送结构化摘要列表 `DigestList`                            |
+| `digest_ack`                | 客户端 | 发送 `DigestListAck`，以 `digest_id` 和 `list_id` 确认列表 |
+| `idle_timeout_notification` | 服务端 | 通知表项已达到空闲超时时间                                 |
+| `error`                     | 服务端 | 异步报告流式请求错误，是否上报由服务端决定                 |
+| `other`                     | 双向   | 由架构扩展定义的流式消息                                   |
 
-Digest 携带 P4 程序选择的结构化数据，PacketIn 携带报文及其控制器元数据。Clone 负责数据平面复制，副本可经配置的 CPU 路径送到控制器。
+控制器建立流后先发送 `arbitration`，收到 `status.code = OK` 后再执行主控操作，并持续接收后续仲裁通知。Python 请求迭代器耗尽时，gRPC 关闭请求方向。BMv2 随后结束响应流，RPC 状态为 `OK`，该流随即失去主控身份。此时再用该流的选举 ID 提交 `Write`，实测返回 `PERMISSION_DENIED`。[15.5.2 节](#1552-完整控制脚本)用发送队列保持请求流，用接收线程持续处理响应。
 
-主控身份与开放的 StreamChannel 连接关联。请求生成器结束后会关闭请求方向，本机随后结束流并撤销该连接的主控身份。15.5.2 节用发送队列保持请求流，用接收线程处理服务端消息，退出会话时再关闭连接。
+Digest 携带 P4 程序选出的结构化记录，确认后相同记录可以再次上报。PacketIn 携带报文及控制器元数据，Clone 生成的副本也可经 CPU 路径送到控制器。见 [15.7 节的 Digest 学习流程](#157-典型模式l2-学习)和 [15.6 节的报文收发实验](#156-packetinpacketout-与计数器实验)。
+
+对支持空闲通知的表，可以用 `idle_timeout_ns` 设置表项的超时时间。通知携带表项的定位字段，收到通知后仍可读到该表项。[第 16.4 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html#sec-table-idle-timeout-notification)要求通知后重新计时。对超时设为 2 秒的同一表项，BMv2 1.15.0 在持续空闲时再次上报。1.15.8 实测在 4.5 秒内无重复通知，表项重新命中并再次超时后又收到通知。[BMv2 老化通知改动](https://github.com/p4lang/behavioral-model/pull/1443)
+
+BMv2/PI 默认关闭流式错误上报。通过 [PI 的 `ServerConfig`](https://github.com/p4lang/PI/blob/5689c91a8a7423781267b27d8b166c49a53904ff/proto/p4/server/v1/config.proto)开启后，发送带有未知元数据 ID 的 PacketOut 会收到 `StreamError`，其中 `canonical_code` 为 `INVALID_ARGUMENT`，`details` 对应 `packet_out`。`DETAILED` 模式还会附带原请求。收到该错误后，实测同一条流仍能收发报文。
 
 ## 15.3 RPC 与批量操作
 
@@ -421,7 +427,7 @@ p4c-bm2-ss --std p4-16 --arch v1model \
 
 Parser 仅在入端口为 510 时提取 `cpu_out`。Ingress 检查 16 位出端口值，确认是 1 或 2 后再转为 9 位，并使该头无效。Deparser 只输出有效的 `cpu_in`，未解析的原始报文负载由 BMv2 保留。先检查再转换，可避免将 513 等值截断成端口 1。
 
-PacketOut 应按 P4Info 中的字段 ID 和位宽提供元数据。它经 StreamChannel 异步发送，收包结果由目标端口的抓包确认。
+PacketOut 应按 P4Info 中的字段 ID 和位宽提供完整的元数据。实测漏掉 `egress_port` 时，BMv2/PI 将该字段补为 0 并从 CPU 端口注入，随后由本例 Ingress 丢弃。对于元数据匹配的 PacketOut，用目标端口抓包确认发送结果。流式错误见 [15.2.4 节](#1524-streamchannel)。
 
 ### 15.6.4 PacketIn 的封装与计数
 
