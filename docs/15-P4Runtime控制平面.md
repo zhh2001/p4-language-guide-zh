@@ -518,7 +518,17 @@ p4c-bm2-ss --std p4-16 --arch v1model \
 
 Parser 提取 `cpu_out` 时消耗前置的两个字节。Ingress 确认 16 位出端口值是 1 或 2 后才转换成 9 位，避免把 513 等值截断成端口 1。发往数据端口时，`cpu_in` 保持无效，Deparser 跳过该报头，BMv2 把未解析的负载按原字节输出。
 
-PacketOut 应按 P4Info 中的字段 ID 和位宽提供完整的元数据。实测漏掉 `egress_port` 时，BMv2/PI 将该字段补为 0 并从 CPU 端口注入，随后由本例 Ingress 丢弃。对于元数据匹配的 PacketOut，用目标端口抓包确认发送结果。流式错误见 [15.2.4 节](#1524-streamchannel)。
+发送 PacketOut 时，按 P4Info 的 `packet_out` 定义，为每个字段填写一项元数据，`metadata_id` 填对应的字段 ID。本例的 `egress_port` 用非空的大端序字节串表示，端口 2 的最短编码是 `b"\x02"`，补前导零的 `b"\x00\x02"` 也有效。服务端应丢弃元数据与 P4Info 不匹配的 PacketOut。
+
+下表是 BMv2/PI 开启流式错误上报时的实测结果。CPU 入端口计数取自本例计数器的索引 510。
+
+| PacketOut 元数据 | CPU 入端口计数 | 实测结果 |
+| -------------------- | -------------- | -------- |
+| 省略 `egress_port` 或将它的值留空 | 加 1 | 以 `egress_port = 0` 注入，由本例 Ingress 丢弃 |
+| 同一 `egress_port` ID 先填 1 再填 2 | 加 1 | 采用最后一项，从端口 2 发出 |
+| 使用未知字段 ID，或填写超出 16 位的值（如 65536） | 不变 | 注入前拒绝，`StreamError` 的 `canonical_code` 为 `INVALID_ARGUMENT` |
+
+用目标端口抓包确认报文是否发出。开启错误上报的方法见 [15.2.4 节](#1524-streamchannel)。
 
 ### 15.6.4 PacketIn 的封装与计数
 
