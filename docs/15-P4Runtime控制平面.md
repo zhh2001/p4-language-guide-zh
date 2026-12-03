@@ -45,9 +45,11 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 | `COMMIT`               | 切换到待提交的配置，重放保存后收到的写入，请求省略 `config` |
 | `RECONCILE_AND_COMMIT` | 保留转发状态并切换配置，由目标决定是否支持                  |
 
-重连时可用 `GetForwardingPipelineConfig` 的 `P4INFO_AND_COOKIE` 查询 P4Info 和 cookie。尚无已知配置时，[第 15 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html#sec-getforwardingpipelineconfig-rpc)定义的响应省略 `config`。用 `--no-p4` 启动的 BMv2 在首次安装前返回 `FAILED_PRECONDITION`。`VERIFY_AND_SAVE` 成功后，查询已返回待提交的 P4Info 和 cookie。报文要到 `COMMIT` 后才走新流水线。
+重连时可用 `GetForwardingPipelineConfig` 的 `P4INFO_AND_COOKIE` 查询 P4Info 和 cookie。尚无已知配置时，P4Runtime 的响应省略 `config`。
 
-`VERIFY` 收到目标无法加载的配置时应返回 `INVALID_ARGUMENT`。BMv2 收到无法解析的 JSON 时实测返回 `OK`。缺少待提交的配置时，`COMMIT` 实测返回 `UNKNOWN`，第 14 节给出的状态是 `NOT_FOUND`。携带 `config` 的 `COMMIT` 实测会忽略该字段并提交先前保存的配置，接口定义的返回是 `INVALID_ARGUMENT`。
+用 `--no-p4` 启动的 BMv2 在首次安装前返回 `FAILED_PRECONDITION`。`VERIFY_AND_SAVE` 成功后，查询已返回待提交的 P4Info 和 cookie。报文要到 `COMMIT` 后才走新流水线。
+
+`VERIFY` 收到目标无法加载的配置时应返回 `INVALID_ARGUMENT`。BMv2 收到无法解析的 JSON 时实测返回 `OK`。缺少待提交的配置时，P4Runtime 将 `COMMIT` 的返回状态定义为 `NOT_FOUND`，BMv2 实测返回 `UNKNOWN`。携带 `config` 的 `COMMIT` 实测会忽略该字段并提交先前保存的配置，接口定义的返回是 `INVALID_ARGUMENT`。
 
 本章用 `VERIFY_AND_COMMIT` 安装流水线。在 BMv2 上，重装会清空普通表项并恢复 P4 程序定义的默认动作。实测表和动作接口保持一致时，`RECONCILE_AND_COMMIT` 保留了 L2 单播表项。新 P4Info 缺少原有表项所用的表 ID 时，接口定义的返回是 `INVALID_ARGUMENT`，BMv2 实测返回 `UNKNOWN`。此时查询得到新配置，报文仍按旧表项转发。
 
@@ -99,7 +101,9 @@ BMv2/PI 实测把精确匹配值和动作参数中的空串当作 0。两处送�
 
 Digest 携带 P4 程序选出的结构化记录，确认后相同记录可以再次上报。PacketIn 携带报文及控制器元数据，Clone 生成的副本也可经 CPU 路径送到控制器。见 [15.7 节的 Digest 学习流程](#157-典型模式l2-学习)和 [15.6 节的报文收发实验](#156-packetinpacketout-与计数器实验)。
 
-对支持空闲通知的表，可以用 `idle_timeout_ns` 设置表项的超时时间。通知携带表项的定位字段，收到通知后仍可读到该表项。[第 16.4 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html#sec-table-idle-timeout-notification)要求通知后重新计时。对超时设为 2 秒的同一表项，BMv2 1.15.0 在持续空闲时再次上报。1.15.8 实测在 4.5 秒内无重复通知，表项重新命中并再次超时后又收到通知。[BMv2 老化通知改动](https://github.com/p4lang/behavioral-model/pull/1443)
+对支持空闲通知的表，可以用 `idle_timeout_ns` 设置表项的超时时间。通知携带表项的定位字段，收到通知后仍可读到该表项。P4Runtime 要求发送通知后重新计时。
+
+对超时设为 2 秒的同一表项，BMv2 1.15.0 在持续空闲时再次上报。1.15.8 实测在 4.5 秒内无重复通知，表项重新命中并再次超时后又收到通知。[BMv2 老化通知改动](https://github.com/p4lang/behavioral-model/pull/1443)
 
 BMv2/PI 默认关闭流式错误上报。通过 [PI 的 `ServerConfig`](https://github.com/p4lang/PI/blob/5689c91a8a7423781267b27d8b166c49a53904ff/proto/p4/server/v1/config.proto)开启后，发送带有未知元数据 ID 的 PacketOut 会收到 `StreamError`，其中 `canonical_code` 为 `INVALID_ARGUMENT`，`details` 对应 `packet_out`。`DETAILED` 模式还会附带原请求。收到该错误后，实测同一条流仍能收发报文。
 
