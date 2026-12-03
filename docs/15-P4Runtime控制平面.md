@@ -33,19 +33,25 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 
 ### 15.2.2 ForwardingPipelineConfig
 
-`ForwardingPipelineConfig` 包含 P4Info、目标专用的 `p4_device_config`，以及可选 cookie。本机 BMv2 接受编译生成的 JSON 字节，其他目标可能要求不同的配置格式。
+`ForwardingPipelineConfig` 包含 P4Info 和配套的目标配置 `p4_device_config`。BMv2 的目标配置使用编译生成的 JSON 字节。控制器可以附带 cookie 标识这份配置，之后再读回核对。
 
-`SetForwardingPipelineConfig` 的动作决定配置如何生效：
+`SetForwardingPipelineConfig` 的五种动作见 [P4Runtime v1.4.1 第 14 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html#sec-setforwardingpipelineconfig-rpc)。
 
-| 动作                   | 语义要点                                                                   |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `VERIFY`               | 验证配置，不改变转发状态                                                   |
-| `VERIFY_AND_SAVE`      | 保存新配置，数据平面暂不切换，后续读写按新配置解释，配合后续 `COMMIT` 使用 |
-| `VERIFY_AND_COMMIT`    | 验证并安装配置，清除原转发状态                                             |
-| `COMMIT`               | 提交先前保存的配置，重放保存后收到的写入，请求中不携带 `config`            |
-| `RECONCILE_AND_COMMIT` | 保留转发状态并切换配置，支持情况及切换时的丢包由目标实现决定               |
+| 动作                   | 接口行为                                                    |
+| ---------------------- | ----------------------------------------------------------- |
+| `VERIFY`               | 检查目标能否加载配置，保持当前转发状态                      |
+| `VERIFY_AND_SAVE`      | 验证并保存新配置，后续读写使用新配置，报文继续走旧流水线    |
+| `VERIFY_AND_COMMIT`    | 验证并安装配置，清除原转发状态                              |
+| `COMMIT`               | 切换到待提交的配置，重放保存后收到的写入，请求省略 `config` |
+| `RECONCILE_AND_COMMIT` | 保留转发状态并切换配置，由目标决定是否支持                  |
 
-本章使用 `VERIFY_AND_COMMIT`，每次安装都会重置表项等转发状态。恢复连接时，可先获取并核对已有配置，再继续读写。
+重连时可用 `GetForwardingPipelineConfig` 的 `P4INFO_AND_COOKIE` 查询 P4Info 和 cookie。尚无已知配置时，[第 15 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html#sec-getforwardingpipelineconfig-rpc)定义的响应省略 `config`。用 `--no-p4` 启动的 BMv2 在首次安装前返回 `FAILED_PRECONDITION`。`VERIFY_AND_SAVE` 成功后，查询已返回待提交的 P4Info 和 cookie。报文要到 `COMMIT` 后才走新流水线。
+
+`VERIFY` 收到目标无法加载的配置时应返回 `INVALID_ARGUMENT`。BMv2 收到无法解析的 JSON 时实测返回 `OK`。缺少待提交的配置时，`COMMIT` 实测返回 `UNKNOWN`，第 14 节给出的状态是 `NOT_FOUND`。携带 `config` 的 `COMMIT` 实测会忽略该字段并提交先前保存的配置，接口定义的返回是 `INVALID_ARGUMENT`。
+
+本章用 `VERIFY_AND_COMMIT` 安装流水线。在 BMv2 上，重装会清空普通表项并恢复 P4 程序定义的默认动作。实测表和动作接口保持一致时，`RECONCILE_AND_COMMIT` 保留了 L2 单播表项。新 P4Info 缺少原有表项所用的表 ID 时，接口定义的返回是 `INVALID_ARGUMENT`，BMv2 实测返回 `UNKNOWN`。此时查询得到新配置，报文仍按旧表项转发。
+
+实测在 `VERIFY_AND_COMMIT` 和成功的 `RECONCILE_AND_COMMIT` 之后，原多播组仍能复制报文，Thrift CLI 的 `mc_dump` 也能查到该组。此时通过 P4Runtime 读取该组会返回 `NOT_FOUND`。
 
 ### 15.2.3 TableEntry 与字节编码
 

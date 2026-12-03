@@ -176,7 +176,7 @@ BMv2 允许将普通报文从入端口发回，[Hello P4 示例](../examples/01-
 
 仓库编号示例的 `run.sh` 每次都会重新编译源码并启动新实例。02~05 的 `runtime/s1-commands.txt` 按新实例编写，加载前需过滤注释和空行。重复加载可能因表项或多播对象已存在而失败，修改运行中的表项时应使用相应的修改或删除命令，并读回确认。
 
-`simple_switch` 的 JSON 切换涉及 `--enable-swap`、`load_new_config_file` 和 `swap_configs`。P4Runtime 使用独立的流水线配置 RPC，其中 `VERIFY_AND_COMMIT` 会清除原转发状态。单条表项的修改通过 CLI 或 P4Runtime `Write` 完成。
+`simple_switch` 的 JSON 切换涉及 `--enable-swap`、`load_new_config_file` 和 `swap_configs`。P4Runtime 使用独立的流水线配置 RPC。在 BMv2 上，`VERIFY_AND_COMMIT` 重装会清空普通表项并恢复默认动作，详见 [15.2.2 节](../docs/15-P4Runtime控制平面.md#1522-forwardingpipelineconfig)。单条表项的修改通过 CLI 或 P4Runtime `Write` 完成。
 
 ## D.3 P4Runtime
 
