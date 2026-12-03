@@ -144,7 +144,7 @@ BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`�
 
 ## 15.4 Python 客户端环境
 
-先按 [1.3.3 节](./01-环境搭建.md#133-python-解释器与依赖)创建 `build/p4-tools` 并运行导入检查。后续脚本从仓库根目录运行，启动命令中的 `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` 会在导入 P4Runtime 生成模块前选择纯 Python 的 protobuf 后端。
+先按 [1.3.3 节](./01-环境搭建.md#133-python-解释器与依赖)准备 `build/p4-tools`，重新生成 P4Runtime 绑定并运行检查。后续脚本从仓库根目录运行。
 
 导入通过后，按 [15.5.1 节](#1551-编译与启动)启动交换机，再运行 [15.5.2 节的控制脚本](#1552-完整控制脚本)。脚本先等待 gRPC 通道就绪，收到主控仲裁的 `OK` 后才安装流水线。交互式 P4Runtime Shell 的独立安装见 [14.5.3 节](./14-BMv2编译与运行.md#1453-p4runtime-shell)。
 
@@ -389,7 +389,7 @@ if __name__ == "__main__":
 从仓库根目录运行。
 
 ```bash
-PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/control.py
+build/p4-tools/bin/python build/ch15/control.py
 ```
 
 读回核对通过后，脚本打印两条单播表项并关闭控制连接，交换机继续使用这些表项。按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)的命令从两台主机双向 ping，检查转发结果。
@@ -402,7 +402,6 @@ PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch
 
 ```bash
 sudo env P4_ECMP_PYTHON="$PWD/build/p4-tools/bin/python" \
-    PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
     bash examples/05-ecmp/run.sh --p4runtime
 ```
 
@@ -607,7 +606,7 @@ if __name__ == "__main__":
 保持 15.5.1 节的交换机运行，启动：
 
 ```bash
-PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/packetio.py
+build/p4-tools/bin/python build/ch15/packetio.py
 ```
 
 该脚本安装 `cpu` 流水线，会替换 L2 程序并重置转发状态。看到 `READY` 后，保持客户端运行，在第三个终端执行 [14.4.1 节的双向 ping](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)，观察 PacketIn 的入端口、负载长度、计数器值及另一主机的收包结果。Ctrl+C 关闭客户端，这时数据平面仍把主机报文送往 CPU，因此不会继续完成中转。
@@ -644,7 +643,7 @@ with session() as (stub, _, incoming):
 ```
 
 ```bash
-PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python build/p4-tools/bin/python build/ch15/counters.py
+build/p4-tools/bin/python build/ch15/counters.py
 ```
 
 BMv2 可以读回包数和字节数，写入时按 P4Info 声明的单位更新。本例的单位是 `PACKETS`，上面的 `MODIFY` 清零包数。有流量时，各次读数可能对应不同的时刻。

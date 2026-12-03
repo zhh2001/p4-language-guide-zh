@@ -114,13 +114,12 @@ PASS：ECMP 选路、同流稳定性、报头改写和丢弃验证完成
 
 ## P4Runtime 配置方式
 
-[runtime/ctrl.py](./runtime/ctrl.py)提供另一条可运行的配置流程。需要 `simple_switch_grpc`，以及可导入 `grpc`、`p4.v1`、`p4.config.v1` 的 Python 环境。依赖说明与旧版 protobuf 生成模块的兼容设置见[第 15 章](../../docs/15-P4Runtime控制平面.md#154-python-客户端环境)。
+[runtime/ctrl.py](./runtime/ctrl.py)提供另一条可运行的配置流程。需要 `simple_switch_grpc`，以及可导入 `grpc`、`p4.v1`、`p4.config.v1` 的 Python 环境。
 
 从仓库根目录运行，控制客户端使用 [第 1 章准备的虚拟环境](../../docs/01-环境搭建.md#133-python-解释器与依赖)。
 
 ```bash
 sudo env P4_ECMP_PYTHON="$PWD/build/p4-tools/bin/python" \
-  PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
   bash examples/05-ecmp/run.sh --p4runtime
 ```
 

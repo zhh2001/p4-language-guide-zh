@@ -2,7 +2,7 @@
 """向专用 BMv2 P4Runtime 实例安装本例流水线和表项，读回核对后退出。
 
 VERIFY_AND_COMMIT 会清除原有转发状态。请仅对本例新建的实验实例运行。
-依赖及旧版 protobuf 模块的兼容设置见 docs/15-P4Runtime控制平面.md。
+Python 环境的准备方法见 docs/01-环境搭建.md 第 1.3.3 节。
 """
 
 import argparse
