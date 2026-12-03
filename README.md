@@ -23,7 +23,7 @@ sudo bash examples/check-env.sh
 3. 读第 10~13 章，结合 IPv4 路由、ACL 和 ECMP 示例，区分语言规则、架构接口与目标行为。
 4. 读第 14~16 章，练习编译、配置与调试，再了解 P4Runtime 和其他架构。ECMP 示例提供 Thrift 与 P4Runtime 两种配置方式，可作对照。
 
-P4Runtime 和 INT 的相关笔记收在[个人站的 SDN 专栏](https://zhh2001.github.io/sdn/)。
+想集中练习控制平面编程，可以做 [P4Runtime 中文教程](https://github.com/zhh2001/p4runtime-cn-labs)的实验。P4Runtime 和 INT 的相关笔记收在[个人站的 SDN 专栏](https://zhh2001.github.io/sdn/)。
 
 ## 章节目录
 
