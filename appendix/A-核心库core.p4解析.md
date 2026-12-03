@@ -177,15 +177,17 @@ extern bool static_assert(bool check);
 
 两个重载的参数均无方向修饰符，条件和消息必须在编译期已知。条件为真时返回 `true`，为假时编译失败，带消息的重载还会报告相应文字。
 
-包含核心库后，可以在顶层通过常量声明使用返回值：
+将下面的顶层断言保存为 `align-check.p4`。
 
 ```p4
+#include <core.p4>
+
 const int SKIP_BITS = 8;
 const bool SKIP_ALIGNED = static_assert(
     SKIP_BITS % 8 == 0, "SKIP_BITS must be byte-aligned");
 ```
 
-这里用 `int` 常量做编译期取余，与 [4.6 节](../docs/04-语法基础.md#46-运算符速查)的运算类型一致。断言为 `SKIP_BITS` 设置了 8 位对齐约束，改为 7 就会使编译失败。
+用 `p4test --std p4-16 --validate align-check.p4` 检查。这里用 `int` 常量做编译期取余，检查 `SKIP_BITS` 是否为 8 的倍数。将它改为 7 后，会报告 `SKIP_BITS must be byte-aligned`。
 
 运行时的报文内容检查使用 Parser 的 `verify` 或控制块逻辑。更完整的配置与布局检查见 [13.3 节](../docs/13-注解与高级特性.md#133-static_assert检查编译期条件)。
 
