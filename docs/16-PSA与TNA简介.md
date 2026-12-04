@@ -86,17 +86,22 @@ package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
 
 ### 16.2.4 Extern 接口与调用位置
 
-| PSA 接口                            | 需要注意的语义                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------- |
-| `Counter<W, S>`、`DirectCounter<W>` | `W` 是计数值类型，如 `bit<64>`，`S` 是索引类型                                     |
-| `Meter<S>`、`DirectMeter`           | `execute` 返回 `PSA_MeterColor_t`，程序据此决定报文处理方式                        |
-| `Register<T, S>`                    | `read(index)` 返回 `T`，`write(index, value)` 写入，未提供初值时元素的初始值未定义 |
-| `Hash<O>`、`Checksum<W>`            | 泛型参数表示结果类型，具体算法和资源范围由目标支持                                 |
-| `InternetChecksum`                  | 计算 16 位反码和，支持增量更新，可用于 IPv4、TCP、UDP 的校验和处理                 |
-| `Digest<T>`                         | `pack(data)` 向控制平面发送类型为 `T` 的结构化数据                                 |
-| `ActionProfile`、`ActionSelector`   | 前者复用动作成员，后者从组内选择成员执行，可用于 ECMP，多播复制由 PRE 完成         |
+| PSA 接口 | 需要注意的语义 |
+| -------- | ------------ |
+| `Counter<W, S>`、`DirectCounter<W>` | `W` 是计数值类型，如 `bit<64>`，`S` 是索引类型 |
+| `Meter<S>`、`DirectMeter` | `execute` 返回 `PSA_MeterColor_t`，程序据此决定报文处理方式 |
+| `Register<T, S>` | `read(index)` 返回 `T`，`write(index, value)` 写入，未提供初值时元素的初始值未定义 |
+| `Hash<O>` | `O` 是返回值类型，支持的算法和资源范围取决于目标 |
+| `Checksum<W>` | 构造时选择算法，`update(data)` 提供待计算的数据，`get()` 返回类型为 `W` 的校验值 |
+| `InternetChecksum` | `get()` 返回 16 位反码校验和，可用 `add` 和 `subtract` 增量更新 |
+| `Digest<T>` | `pack(data)` 将一条类型为 `T` 的摘要交给目标，由目标送往控制平面 |
+| `ActionProfile`、`ActionSelector` | 前者复用动作成员，后者从组内选择成员执行，可用于 ECMP，多播复制由 PRE 完成 |
 
-Extern 的可调用位置属于架构约束。例如，PSA 的 `Digest` 位于 **IngressDeparser**，`Checksum` 与 `InternetChecksum` 位于 parser 或 deparser，计数器、计量器和寄存器位于 ingress 或 egress control。迁移时应把实例和调用放在对应处理块中。
+在 PSA 中，`Digest` 的实例和 `pack` 调用放在 `IngressDeparser`。两侧的 Parser 和 Deparser 都可以使用 `Checksum` 和 `InternetChecksum`。计数器、计量器和寄存器放在 Ingress 或 Egress 控制块内。
+
+本章使用的 `p4c-bm2-psa` 在 `IngressDeparser` 拒绝了 `Digest.pack`，也在两侧的 Parser 和 Deparser 拒绝了 `Checksum.update`。将 `Digest.pack` 放入 Ingress 或 Egress 控制块的测试能生成 JSON，`psa_switch` 加载时会因 `generate_digest` 的参数个数不符而退出。
+
+PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略 `clear()` 时会累加前面报文的数据。在 `EgressParser` 或 `EgressDeparser` 中，多个出方向工作线程可能交错操作同一个实例。双出端口实测中，即使每帧都调用 `clear()`，仍会出现错误的校验值。
 
 需要原子读改写时，应按[第 12 章](12-外部对象Extern.md)的方法明确寄存器操作的原子范围，并核对目标支持。
 
