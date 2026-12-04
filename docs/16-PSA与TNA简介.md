@@ -68,7 +68,7 @@ Ingress 和 Egress 分别从各自的输入元数据 `istd.parser_error` 读取�
 
 ### 16.2.3 顶层 package
 
-下面摘录架构头文件中的 package 声明，用于核对各实例的类型和装配顺序：
+`PSA_Switch` 将两个流水线实例和两个固定功能块装配为 `main`。按位置传参时，顺序为入口流水线、PRE、出口流水线、BQE。
 
 ```p4
 package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
@@ -78,9 +78,11 @@ package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
     BufferingQueueingEngine bqe);
 ```
 
-`IH/IM`、`EH/EM` 分别是 ingress、egress 的头部与用户元数据类型。`NM` 表示普通 ingress → egress 元数据，`CI2EM`、`CE2EM` 分别用于 ingress → egress、egress → egress 克隆，`RESUBM`、`RECIRCM` 用于重新提交与再循环。PRE 与 BQE 本身没有这些泛型参数。
+`IngressPipeline` 和 `EgressPipeline` 的三个位置参数依次是 Parser、Control 和 Deparser 实例。入口的三个实例共用报头类型 `IH` 和用户元数据类型 `IM`，出口的三个实例共用 `EH` 和 `EM`。入口和出口可以各自定义报头与用户元数据类型。
 
-程序通过两个 pipeline 实例连接六个可编程块，再实例化 `PSA_Switch`。16.6 节给出完整代码，其中不需要携带额外元数据的路径使用空结构。
+两个流水线还要对齐三条路径的元数据类型，分别是普通路径的 `NM`、Ingress 到 Egress 克隆的 `CI2EM` 和再循环的 `RECIRCM`。重提交的 `RESUBM` 连接 `IngressDeparser` 与 `IngressParser`，Egress 到 Egress 克隆的 `CE2EM` 连接 `EgressDeparser` 与 `EgressParser`。以普通路径为例，`IngressDeparser` 和 `EgressParser` 的 `normal_meta` 须使用同一个结构类型。分别声明两个字段相同的结构也会触发 `Cannot unify`。
+
+[16.6.2 节的双端口示例](#1662-一个完整的双端口示例)使用空结构作为各路径的元数据类型。编译器根据六个可编程块的签名推断类型参数，示例中直接传入实例即可。
 
 ### 16.2.4 Extern 接口与调用位置
 
