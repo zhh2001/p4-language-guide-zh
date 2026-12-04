@@ -167,21 +167,30 @@ p4c 为自动补入 `actions` 的 `NoAction` 加上 `@defaultonly`。若要在�
 extern void verify(in bool check, in error toSignal);
 ```
 
-`verify` 只能在 Parser 中调用。
+`verify` 只能在 Parser 中调用。条件为真时沿当前状态继续执行。条件为假时，Parser 记录第二个参数给出的错误，立即转到 `reject`，结束本次解析。第二个参数可用标准错误或程序声明的错误。
 
-条件为真时继续执行，为假时将解析错误设为第二个参数，立即转到 `reject`，当前状态内剩余语句不再执行。例如，先在顶层声明：
+下面的 V1Model 示例要求 `hdr.msg.kind` 为 1。假设 `hdr.msg` 和 `hdr.detail` 是定长报头，`kind` 为 `bit<8>` 字段。在程序顶层声明错误。
 
 ```p4
 error { UnexpectedKind }
 ```
 
-再在已经提取 `hdr.msg` 的 Parser 状态中检查：
+在 Parser 中定义状态 `parse_msg`。
 
 ```p4
-verify(hdr.msg.kind == 8w1, error.UnexpectedKind);
+state parse_msg {
+    packet.extract(hdr.msg);
+    verify(hdr.msg.kind == 8w1, error.UnexpectedKind);
+    packet.extract(hdr.detail);
+    transition accept;
+}
 ```
 
-检查失败时，之前成功提取的报头仍然有效，已完成的操作保留。V1Model 在 Ingress 中读取 `parser_error`，据此决定是否丢弃报文，错误分流示例见 [6.7 节](../docs/06-Parser解析器.md#67-verify-与解析错误)。
+检查失败时，已提取的 `hdr.msg` 仍有效，当前状态在读取 `hdr.detail` 前结束。V1Model 的 Ingress 可读取 `standard_metadata_t` 参数的 `parser_error`，据此决定是否丢弃报文。见 [6.7 节](../docs/06-Parser解析器.md#67-verify-与解析错误)。
+
+另一个用例在同一状态内分别于 `verify` 前后将同一个报头字段设为 `0xe1` 和 `0xe2`。p4c 为两个 BMv2 目标生成的 JSON 都只保留了后一次赋值，检查失败时读到的仍是提取时的字段值。
+
+BMv2 的 PSA 后端在本例生成的 JSON 中未登记 `UnexpectedKind`。当 `verify` 触发这个自定义错误时，`psa_switch` 会异常退出。见 [V1Model 与 PSA 对照](../docs/16-PSA与TNA简介.md#163-v1model-与-psa-对照)。
 
 ## A.8 编译期检查 `static_assert`
 
