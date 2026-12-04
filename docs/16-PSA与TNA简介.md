@@ -465,16 +465,20 @@ build/p4-tools/bin/python build/ch16/verify_pair.py
 
 ## 16.7 按目标与工具链选型
 
-| 需求                   | 可考察的架构或工具             | 先核对的条件                                  |
-| ---------------------- | ------------------------------ | --------------------------------------------- |
-| 复现本教程的软件实验   | V1Model + BMv2                 | 编译器、目标程序、控制平面与测试版本匹配      |
-| 研究可移植交换机程序   | PSA 及具体实现                 | 所需路径、extern、资源容量与控制平面支持      |
-| 为已有 Tofino 设备开发 | 对应版本的 TNA / T2NA 与 SDK   | 芯片型号、编译映射、BSP、驱动和设备配置       |
-| 可编程 NIC 实验        | PNA 或设备专用架构             | 型号是否开放所需的 P4 编译和部署接口          |
-| Linux 内核报文处理     | p4c 的 eBPF 后端及其支持的架构 | TC/XDP 位置、内核能力、加载器与 verifier 限制 |
-| DPDK 用户态处理        | `p4c-dpdk` 的 PSA/PNA 支持     | DPDK SWX 运行环境、后端特性与版本限制         |
+| 需求 | 可考察的架构或工具 | 先核对的条件 |
+| ---- | ---- | ---- |
+| 复现本教程的软件实验 | V1Model + BMv2                 | 编译器、目标程序、控制平面与测试版本匹配 |
+| 研究可移植交换机程序 | PSA 及具体实现 | 所需路径、extern、资源容量与控制平面支持 |
+| 为已有 Tofino 设备开发 | 对应版本的 TNA / T2NA 与 SDK | 芯片型号、编译映射、BSP、驱动和设备配置 |
+| 可编程 NIC 实验 | PNA 或设备专用架构 | 型号是否开放所需的 P4 编译和部署接口 |
+| Linux 内核报文处理 | `p4c-ebpf` 的 filter 模型或 PSA | TC/XDP 钩子、内核能力与加载工具 |
+| DPDK 用户态处理 | `p4c-dpdk --arch psa` 或 `--arch pna` | 可加载 `.spec` 的 SWX 运行环境 |
 
-p4c 的 [PSA/eBPF 实现](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/ebpf/psa/README.md)区分 TC 与 XDP 路径，链接中的 XDP 实现不支持 recirculate、QoS 和 `CLONE_E2E`。[DPDK 后端文档](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/dpdk/README.md)列出了 PSA/PNA 输入及其实现限制，使用时按所需功能核对相应后端。
+**eBPF。** `p4c-ebpf --arch filter` 接受 `ebpf_model.p4` 和 `xdp_model.p4`。前者用于分类并决定放行或丢弃，后者还能通过 Deparser 改写报文。`p4c-ebpf --arch psa` 默认生成以 TC 为主的流水线，加 `--xdp` 可将主要处理移到 XDP。上游文档列出的 XDP 路径限制包括 recirculate、QoS 和 `CLONE_E2E`。生成的 C 代码还需编译成 BPF 对象，再交给内核校验和加载。见 [filter 模型](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/ebpf/README.md#target-architectures)和 [PSA/eBPF 实现](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/ebpf/psa/README.md#design)。
+
+**DPDK。** PSA 和 PNA 程序都可生成 SWX 的 `.spec` 文件。PSA 默认只转换 Ingress 流水线。对照实验中，带 Egress 改写的程序可以编译，但默认生成的 `.spec` 未包含这项改写，SWX 输出的报文也保留原字段。PNA 的包接口和方向元数据见 [16.5 节](#165-pna面向-nic-的架构)。后端限制见 [DPDK 后端说明](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/dpdk/README.md#dpdk-target-limitations)。
+
+`p4c --target-help` 列出通用驱动注册的目标与架构组合。使用 PSA/eBPF 或 PNA/DPDK 时，可直接调用上面的后端命令选择架构。
 
 本教程保留 V1Model 作为主要实验架构。需要迁移时，除改写接口外，还应验证报文内容、状态访问、控制平面和资源使用是否符合目标要求。
 
