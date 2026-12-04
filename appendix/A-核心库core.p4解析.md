@@ -90,17 +90,17 @@ extern packet_in {
 }
 ```
 
-`packet_in` 由架构提供，用户不能自行实例化。Parser 通过它读取带游标的输入报文，`extract` 的调用限于 Parser。
+架构为 Parser 的每个 `packet_in` 参数提供独立实例，游标从输入报文的第一位开始。`extract` 只能在 Parser 中调用。
 
-| 方法               | 类型与长度要求                                      | 成功后的效果                                           |
-| ------------------ | --------------------------------------------------- | ------------------------------------------------------ |
-| `extract(h)`       | `h` 必须是定长 `header`                             | 按字段顺序提取，使报头有效，游标前进报头所占位数       |
-| `extract(h, bits)` | `h` 包含恰好一个 `varbit` 字段，`bits` 为 `bit<32>` | 提取固定部分和指定长度的可变部分，使报头有效并前进游标 |
-| `lookahead<T>()`   | `T` 为定长类型，返回值类型为 `T`                    | 查看当前位置的数据，不移动游标                         |
-| `advance(bits)`    | `bits` 为 `bit<32>`，单位为位                       | 跳过这些位，不保存到报头                               |
-| `length()`         | 返回 `bit<32>`，单位为字节                          | 返回输入报文总长度                                     |
+| 方法 | 类型与单位 | 成功后的效果 |
+| ---- | ---------- | ------------ |
+| `extract(h)` | `h` 为定长报头 | 读取报头并置为有效，按报头位宽推进游标 |
+| `extract(h, bits)` | `h` 含恰好一个 `varbit` 字段，`bits` 为本次读入该字段的位数，类型为 `bit<32>` | 读取固定部分和可变部分并使报头有效，按实际读取的位数推进游标 |
+| `lookahead<T>()` | `T` 为定长类型 | 从当前位置读取一个 `T` 值，游标保持原位。返回值中的报头有效 |
+| `advance(bits)` | `bits` 为 `bit<32>`，单位为位 | 跳过指定的位数 |
+| `length()` | 返回 `bit<32>`，单位为字节 | 返回本次 Parser 输入的报文总长度，游标保持原位 |
 
-例如，Parser 依次执行以下语句，假设 `hdr.first` 和 `hdr.third` 都是只有一个 `bit<8> value` 字段的报头，`meta.peek` 为 `bit<8>`：
+假设 `hdr.first` 和 `hdr.third` 都是只有一个 `bit<8> value` 字段的报头，`meta.peek` 为 `bit<8>`。Parser 依次预读、提取、跳过和再次提取。
 
 ```p4
 meta.peek = packet.lookahead<bit<8>>();
@@ -109,15 +109,13 @@ packet.advance(32w8);
 packet.extract(hdr.third);
 ```
 
-若输入为 `A1 B2 C3 D4`，`meta.peek` 与 `hdr.first.value` 都是 `0xA1`，`hdr.third.value` 为 `0xC3`，游标停在 `D4` 之前。`advance` 已跳过 `B2`。如果 Deparser 依次输出 `hdr.first` 和 `hdr.third`，BMv2 会把未解析的 `D4` 接到末尾，输出 `A1 C3 D4`。在支持 `length()` 的目标上，`length()` 仍返回整个输入报文的字节数。
+若输入为 `A1 B2 C3 D4`，`meta.peek` 与 `hdr.first.value` 都是 `0xA1`。`advance` 跳过 `B2`，随后 `extract` 把 `C3` 读入 `hdr.third`，游标停在 `D4` 之前。Deparser 依次输出 `hdr.first` 和 `hdr.third` 时，BMv2 将未解析的 `D4` 接到末尾，输出 `A1 C3 D4`。
 
-可变长提取的第二个参数只表示 **`varbit` 字段本身的位数**。例如目的报头含 `bit<16> kind` 和 `varbit<64> data`，调用 `extract(hdr.variable, 32w24)` 共消耗 `16 + 24 = 40` 位。位宽计算、容量检查和目标对齐约束见 [6.6 节](../docs/06-Parser解析器.md#66-extract-方法)。
+可变长提取的第二个参数是 **`varbit` 字段的实际位数**。若 `hdr.variable` 含 `bit<16> kind` 和 `varbit<64> data`，`packet.extract(hdr.variable, 32w24)` 共读取 `16 + 24 = 40` 位。
 
-`extract`、`lookahead`、`advance` 因数据不足而失败时，会记录 `PacketTooShort` 并转到 `reject`。BMv2 的 `advance` 先检查位数是否为 8 的倍数，见 [6.9 节](../docs/06-Parser解析器.md#69-advance-与跳过)。
+`extract`、`lookahead` 和 `advance` 的剩余位数检查失败时，Parser 记录 `error.PacketTooShort` 并转入 `reject`。BMv2 对可变长提取和跳过先检查字节对齐，`bits` 不是 8 的倍数时报 `error.ParserInvalidArgument`。可变长提取通过对齐和剩余位数检查后，若 `bits` 超过 `varbit` 的声明上限，则报 `error.HeaderTooShort`。见 [可变宽度提取](../docs/06-Parser解析器.md#662-可变宽度-extracthdr-bits) 和 [`advance` 与跳过](../docs/06-Parser解析器.md#69-advance-与跳过)。
 
-`length()` 需要目标能提供整个输入报文的长度。采用 cut-through 处理的设备若在整包到齐前开始解析，可以在编译或加载阶段拒绝该调用。
-
-本机 p4c `1.2.5.10` 的前端接受 `packet.length()`，`p4c-bm2-ss` 后端则报告 `packet.length(): not supported`。本机 V1Model 程序可读取 `standard_metadata.packet_length`，字段定义见[第 11 章](../docs/11-V1Model架构.md)。
+`length()` 的可用性取决于目标。`p4c-bm2-ss` 和 `p4c-bm2-psa` 都在编译时报告 `packet.length(): not supported`。处理 V1Model 的普通入站报文时，Parser 可从 `standard_metadata_t` 参数读取 `packet_length`，值为交给 BMv2 的报文字节数。见[长度、时间戳与队列](../docs/11-V1Model架构.md#1141-长度时间戳与队列)。
 
 ## A.5 输出对象 `packet_out`
 
