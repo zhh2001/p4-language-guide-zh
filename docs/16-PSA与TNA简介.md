@@ -2,7 +2,7 @@
 
 本章介绍 PSA、TNA、PNA 的处理模型，并通过 BMv2 双端口实验说明从 V1Model 迁移到 PSA 时需要处理的接口与报文语义。
 
-PSA 和 PNA 的接口分别见 [PSA 1.2](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html) 和 [PNA 0.7](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html) 规范。TNA 部分采用公开的接口与工具链文档。
+PSA 和 PNA 部分分别采用 [PSA 1.2 规范](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html)和 [PNA 0.7 工作草案](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html)。TNA 部分采用公开的接口与工具链文档。
 
 ## 16.1 为什么要了解其他架构
 
@@ -196,11 +196,13 @@ RegisterAction<bit<32>, bit<32>, bit<32>>(counts) increment = {
 
 ## 16.5 PNA：面向 NIC 的架构
 
-PNA（Portable NIC Architecture）面向网络接口与主机之间的报文处理。本章引用的 **0.7 版是工作草案**，发布于 2022-12-22。
+PNA（Portable NIC Architecture）描述网卡如何处理网络端口与主机虚拟端口（vport）之间的报文。0.7 版工作草案中的 `PNA_NIC` 装配 `MainParser → MainControl → MainDeparser`，来自网络和主机的报文共用这条流水线。
 
-该版本定义 `MainParser → MainControl → MainDeparser` 三个主要可编程块。来自网络和来自主机的报文共用这些块，由程序选择网络端口、主机接口或其他允许的路径。队列、消息处理和可选的 inline accelerator 由具体目标提供相应支持。
+`input_port` 记录报文的来源端口，可用 `is_net_port` 或 `is_host_port` 判断端口类型。`MainControl` 调用 `send_to_port` 选择网络端口或主机 vport。主机消息处理负责在主机内存中的消息和网络报文之间转换，其 P4 接口留待后续定义。
 
-选择可编程 NIC 时，应确认具体型号开放的 P4 编译与部署接口。对于 DPDK、eBPF 等执行环境，也应核对所用后端接受的架构及其支持范围。
+**BMv2。** 使用 `<bmv2/pna.p4>` 编译的程序可在 `pna_nic` 中按 `input_port` 选择输出端口。实测 `p4c-bm2-pna` 不支持 `is_net_port` 和 `is_host_port`。调用 `drop_packet()` 可生成 JSON，`pna_nic` 加载时会报未知原语。见 [BMv2 PNA 接口](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/bmv2/pna.p4)和 [`pna_nic` 的转发原语](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/targets/pna_nic/primitives.cpp#L73-L80)。
+
+**DPDK。** `p4c-dpdk --arch pna` 配套的 `<dpdk/pna.p4>` 仍要求为 `PNA_NIC` 传入 `PreControl`。程序读取方向元数据时，生成的指令按输入端口从 `direction` 寄存器取值，初值 `0` 表示 `NET_TO_HOST`。实测生成的 `.spec` 可在 DPDK SWX 中转发和丢弃报文。把端口对应的寄存器项设为 `1` 后，该端口的报文进入 `HOST_TO_NET` 分支。见 [DPDK PNA 接口](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/dpdk/pna.p4)和[方向元数据的转换](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/dpdk/dpdkMetadata.cpp#L39-L95)。
 
 ## 16.6 从 V1Model 迁移到 PSA
 
