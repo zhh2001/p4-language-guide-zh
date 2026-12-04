@@ -130,7 +130,7 @@ PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略
 | 普通单播 | `mcast_grp` 为 0 时，由 `egress_spec` 选择出端口 | `send_to_port(ostd, port)` 写入出端口，清除多播组和 `drop` |
 | 多播 | 设置非零的 `mcast_grp` | `multicast(ostd, group)` 设置组号并清除 `drop` |
 | 解析错误 | Ingress 和 Egress 都通过 `standard_metadata.parser_error` 读取入口 Parser 的结果 | Ingress 和 Egress 分别通过 `istd.parser_error` 读取本侧 Parser 的结果 |
-| 摘要 | `digest<T>(receiver, data)` | `Digest<T>` 实例及 `pack(data)`，调用位置不同 |
+| 摘要 | 在 Ingress 调用 `digest<T>(receiver, data)` | 在 `IngressDeparser` 实例化 `Digest<T>` 并调用 `pack(data)` |
 | 本机编译、执行 | `p4c-bm2-ss`、`simple_switch` / `simple_switch_grpc` | `p4c-bm2-psa`、`psa_switch` |
 
 `simple_switch` 在 Ingress 结束时优先处理非零的 `mcast_grp`。先调用 `mark_to_drop` 再写入有效组号，报文仍会按组复制。PSA 的 `drop` 优先于 `multicast_group`，在 `ingress_drop` 之后只写组号，报文仍会丢弃。把多播改为单播时，V1Model 需要清零 `mcast_grp`，PSA 的 `send_to_port` 已包含这一步。
@@ -141,7 +141,9 @@ PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略
 
 本章的 `p4c-bm2-psa` 生成的 JSON 未在 `errors` 列表登记自定义解析错误。实测 `IngressParser` 或 `EgressParser` 的 `verify` 触发自定义错误时，`psa_switch` 会在查找错误名时异常退出。
 
-P4Runtime 定义控制平面通信，PSA、V1Model 等架构定义数据平面接口，具体控制服务由目标实现提供。例如，V1Model 的 `simple_switch_grpc` 提供 P4Runtime，本章的 `psa_switch` 实验使用文件收发。BMv2 各目标的接口见[官方说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/targets/README.md)。
+同一个 V1Model 程序可在两个 BMv2 目标上报摘要。`simple_switch` 通过通知套接字发送摘要，接收方通过 Thrift 确认。在 `simple_switch_grpc` 上，控制端用 P4Runtime 配置 `DigestEntry`，并在 `StreamChannel` 上接收和确认摘要，见[15.7 节的摘要接收流程](15-P4Runtime控制平面.md#157-典型模式l2-学习)。在 `simple_switch` 的对照用例中，只在 Egress 调用 `digest` 时编译和转发均成功，收到的摘要为零。
+
+PSA、V1Model 等架构定义数据平面接口，P4Runtime 定义控制平面通信。本章的 `psa_switch` 实验使用文件收发。工具链对 PSA 摘要的限制见[16.2.4 节](#1624-extern-接口与调用位置)，BMv2 各目标的接口见[官方说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/targets/README.md)。
 
 ## 16.4 TNA：面向 Tofino 的架构
 
