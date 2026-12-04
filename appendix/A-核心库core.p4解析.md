@@ -2,22 +2,22 @@
 
 本附录按接口解释核心库的声明，说明类型约束、长度单位、解析错误和默认动作。
 
-下文声明与 [p4c 的 `core.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/core.p4) 对照，完整程序通过包含核心库使用这些接口。
+下文的接口声明以 [p4c 随附的 `core.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/core.p4) 为例。
 
 ## A.1 `core.p4` 是什么
 
-`core.p4` 是 P4_16 核心库，声明了若干内建构造的接口。P4 程序须包含它，可以直接引入，也可以通过架构文件间接引入。本教程的完整示例通常显式包含核心库。
+`core.p4` 是 P4<sub>16</sub> 核心库，声明标准错误、基本匹配种类、`packet_in`、`packet_out`、`verify`、`NoAction` 和 `static_assert`。P4 程序需要包含核心库。
+
+本教程的 V1Model 示例通常显式写出两个头文件。
 
 ```p4
 #include <core.p4>
 #include <v1model.p4>
 ```
 
-本机的 `v1model.p4` 也包含 `core.p4`，核心库的 include guard 避免同一份文件被重复展开。
+`v1model.p4` 已包含 `core.p4`，只写第二行也能编译。两行都写时，包含保护宏 `_CORE_P4_` 让核心库只展开一次。使用 BMv2 的 `bmv2/psa.p4` 时，在程序中显式包含 `core.p4`。见 [`v1model.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/v1model.p4#L40-L43) 和 [`bmv2/psa.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/bmv2/psa.p4)。
 
-核心库包含标准错误、基本匹配种类、`packet_in`、`packet_out`、`verify`、`NoAction` 和 `static_assert`。计数器、计量器、寄存器、校验和对象、`mark_to_drop` 等接口由架构库提供。
-
-接口声明可用来核对参数和返回类型。P4 定义游标移动和解析状态转移等行为，目标决定支持范围。
+V1Model 的 `V1Switch`、`standard_metadata_t`、`mark_to_drop` 和计数器等接口由 `v1model.p4` 提供。查看编译器实际使用的头文件路径，见 [A.9 节](#a9-核对本机使用的源文件)。
 
 ## A.2 标准错误
 
