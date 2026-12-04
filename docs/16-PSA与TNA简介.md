@@ -484,25 +484,21 @@ build/p4-tools/bin/python build/ch16/verify_pair.py
 
 ## 16.8 资源指引
 
-- [PSA 1.2 规范](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html)：核对报文路径、元数据初值、extern 与固定功能块。
-- [p4c 的 BMv2 PSA 接口](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/bmv2/psa.p4)
-- [PNA 0.7 草案](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html)：阅读 NIC 路径、主机接口与加速器模型。
-- [p4c Tofino 后端](https://github.com/p4lang/p4c/tree/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino)：阅读公开架构接口、编译器实现和资源映射代码。
-- [Open P4Studio 项目说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md)：核对模型、驱动、示例和硬件部署的附加条件。
+- 编写 `psa_switch` 程序时，对照目标提供的类型和声明。见 [BMv2 的 `psa.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/p4include/bmv2/psa.p4)。
+- 查找 TNA/T2NA 架构头文件、资源映射代码和部署资料，见 [p4c 的 Tofino 后端](https://github.com/p4lang/p4c/tree/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino)和 [Open P4Studio 项目说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md)。
+- 查阅 Linux 内核或 DPDK 软件流水线的运行方式与功能限制，见 [PSA/eBPF 实现](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/ebpf/psa/README.md)和 [DPDK 后端说明](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/dpdk/README.md)。
 
 ## 16.9 本章小结
 
-PSA、TNA 和 PNA 分别从可移植交换机、Tofino 目标和 NIC 的角度定义数据平面接口。PSA 的 ingress/egress 重解析、默认丢弃和分路径元数据，是从 V1Model 迁移时首先需要处理的差异。TNA 还要求程序满足具体硬件的放置与状态操作限制。
+在 PSA 的普通路径中，Egress Parser 会重新解析 Ingress Deparser 输出的报文。Ingress 默认丢弃，普通转发和克隆等路径各有元数据。迁移 V1Model 程序时，先核对两版的出端口选择与丢弃条件，再用同一组 PCAP 比较输出。见[双端口对照实验](#1663-用-pcap-验证转发与丢弃)。
 
-选择架构后，按目标工具链完成编译、报文验证和资源检查，并核对所需的控制平面操作。
+TNA 在部署配置中把逻辑流水线映射到设备的 pipe，表的放置和状态操作受硬件资源限制。PNA 的网络侧与主机侧共用一条报文流水线，编译时要选用目标配套的架构头文件。
 
 ## 16.10 学完之后
 
-主正文之后，可以按需要继续阅读附录或扩展实验：
+可从二层转发实验继续练习迁移。先记录已知单播和未知目的地址泛洪的出端口与副本数，再用相同输入核对迁移后的结果。实验入口见 [02-l2-switch](../examples/02-l2-switch/README.md)，其他实验见[示例目录](../examples/README.md#选择一个实验)。
 
-- [附录 A · core.p4 解析](../appendix/A-核心库core.p4解析.md)：回顾跨架构使用的核心接口。
-- [附录 B · 术语表](../appendix/B-术语表.md)：对照英文规范与论文中的术语。
-- [附录 C · 学习资源](../appendix/C-学习资源.md)：查找后续阅读材料。
-- [附录 D · 常见问题](../appendix/D-常见问题.md)：按故障现象排查工具链与实验环境。
-- [附录 E · 语法与编译速查](../appendix/E-语法与编译速查.md)：写程序时常用的报头操作、查表写法和编译命令。
-- [`examples/`](../examples)：为已有程序补充边界报文，或尝试迁移到已经具备运行条件的目标。
+- 回顾跨架构共用的报文输入和输出接口，见[附录 A · 核心库 `core.p4` 解析](../appendix/A-核心库core.p4解析.md)。
+- 查找中英术语、常用写法和编译命令，见[附录 B · 术语表](../appendix/B-术语表.md)和[附录 E · 语法与编译速查](../appendix/E-语法与编译速查.md)。
+- 查找规范、项目和参考资料，见[附录 C · 学习资源清单](../appendix/C-学习资源.md)。
+- 按报错或运行现象排查工具链与实验环境，见[附录 D · 常见问题与调试技巧](../appendix/D-常见问题.md)。
