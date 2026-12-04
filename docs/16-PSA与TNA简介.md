@@ -188,9 +188,11 @@ RegisterAction<bit<32>, bit<32>, bit<32>>(counts) increment = {
 
 ### 16.4.3 公开工具链与硬件部署
 
-本章引用的 p4c 提交包含公开的 Tofino 后端与架构头文件。[Open P4Studio 的项目说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md)介绍了可构建的模型代码、运行模型所需的驱动、BF Runtime 接口及示例。学习 TNA 可以从这些公开代码入手。BF Runtime 与第 15 章的 P4Runtime 是不同的控制平面接口，客户端与对象描述需要分别处理。
+**目标编译。** p4c 构建时启用 `ENABLE_TOFINO`，即可用 Tofino 后端编译 TNA/T2NA 程序。Open P4Studio 构建编译器子模块时会启用此选项。SDK 的 P4 构建流程会生成部署用的 `.conf` 文件，记录目标二进制、资源映射文件 `context.json` 和 BF Runtime 对象描述 `bf-rt.json` 的路径。见[编译器构建配置](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/pkgsrc/p4-compilers/CMakeLists.txt)和 [P4 程序编译说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/docs/P4-Compilation.md)。
 
-硬件部署还需配套的 BSP、ASIC 专用 SerDes 驱动等组件，其版本须与设备和 SDE 匹配。上述 README 同时公告，Intel 自 **2026-01-01** 起停止批准此类新的访问申请。
+**模型测试。** Open P4Studio 提供 Tofino 1/2 模型、用户态驱动和 PTF 测试。`run_tofino_model.sh` 启动模型，`run_switchd.sh` 按同一份 `.conf` 加载程序，`run_p4_tests.sh` 运行测试。配套示例使用 BF Runtime 配置表项等对象，并通过虚拟网卡收发测试报文。公开的 `bf-drivers` 构建依赖 x86-64 预编译库。见[模型运行步骤](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md#run-the-tofino-model)和[预编译库说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/docs/processor-specific-binary-files.md)。
+
+**实机部署。** 还需要与板卡和 SDE 匹配的板级支持包（BSP）、适配 ASIC 的 SerDes 驱动等组件。Intel 自 2026 年 1 月 1 日起停止批准 BSP 和硬件驱动的新访问申请。已有配套组件的用户可按上游说明适配驱动。见 [Open P4Studio 项目说明](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/README.md#what-is-included)和[实机驱动适配步骤](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/hw/RDC_README)。
 
 ## 16.5 PNA：面向 NIC 的架构
 
