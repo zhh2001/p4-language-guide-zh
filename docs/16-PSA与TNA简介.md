@@ -93,11 +93,12 @@ package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
 | `Meter<S>` | `execute(index)` 按索引计量，`execute(index, color)` 还考虑报文已有的颜色，两者都返回 `PSA_MeterColor_t` |
 | `DirectMeter` | 通过 `psa_direct_meter` 绑定表，在该表的动作中调用 `execute()` 或 `execute(color)` |
 | `Register<T, S>` | `read(index)` 返回 `T` 类型的值，`write(index, value)` 更新指定项。构造时可指定初值，省略时初值未定义 |
-| `Hash<O>` | `O` 是返回值类型，支持的算法和资源范围取决于目标 |
+| `Hash<O>` | `get_hash(data)` 返回 `O` 类型的哈希值。`get_hash(base, data, max)` 对哈希值按 `max` 取模，再加 `base` |
 | `Checksum<W>` | 构造时选择算法，`update(data)` 提供待计算的数据，`get()` 返回类型为 `W` 的校验值 |
 | `InternetChecksum` | `get()` 返回 16 位反码校验和，可用 `add` 和 `subtract` 增量更新 |
 | `Digest<T>` | `pack(data)` 将一条类型为 `T` 的摘要交给目标，由目标送往控制平面 |
-| `ActionProfile`、`ActionSelector` | 前者复用动作成员，后者从组内选择成员执行，可用于 ECMP，多播复制由 PRE 完成 |
+| `ActionProfile` | 表项引用控制面配置的动作成员，多条表项可复用同一个成员 |
+| `ActionSelector` | 表项可引用成员或组，引用组时选一个成员执行，可用于 ECMP |
 
 在 PSA 中，`Digest` 的实例和 `pack` 调用放在 `IngressDeparser`。两侧的 Parser 和 Deparser 都可以使用 `Checksum` 和 `InternetChecksum`。计数器、计量器和寄存器放在 Ingress 或 Egress 控制块内。
 
@@ -112,6 +113,12 @@ PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略
 本章的 `p4c-bm2-psa` 拒绝带初值的 `Register(size, initial_value)`。实验可在发包前通过 Thrift 写入初值，再在数据平面调用 `read` 和 `write`。
 
 需要原子读改写时，应按[第 12 章](12-外部对象Extern.md)的方法明确寄存器操作的原子范围，并核对目标支持。
+
+在本章的 BMv2 实测中，入向和出向控制块都能调用 `get_hash`。以单个字段为输入时，可用 `get_hash({field})`。直接写 `get_hash(field)` 会生成 JSON，交换机加载该文件时会报错。
+
+动作配置和动作选择器通过 `psa_implementation` 绑定到表。下发表项时填写用于匹配的键，标为 `selector` 的字段按声明顺序参与组内成员选择的哈希计算。多播由 PRE 按组复制报文。
+
+本章的 `p4c-bm2-psa` 将使用 `psa_implementation` 的测试表编译为普通表。通过 Thrift 下发成员或组引用时会返回 `WRONG_TABLE_TYPE`。改用 `implementation` 的对照用例会报 `Unknown table property`，保留这条警告时能按成员或组转发。对照用例将选择器的 `outputWidth` 分别设为 2 和 16，生成的哈希配置和逐帧出端口相同。
 
 ## 16.3 V1Model 与 PSA 对照
 
