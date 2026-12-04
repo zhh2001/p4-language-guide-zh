@@ -33,23 +33,25 @@ error {
 }
 ```
 
-这些成员属于 `error` 类型，使用时写成 `error.PacketTooShort`。程序可以通过另一个顶层 `error { ... }` 声明增加名称唯一的新成员，整数编码由实现安排。
+使用错误成员时写成 `error.PacketTooShort`。程序可用顶层 `error { ... }` 声明增加成员，每个错误名只能声明一次。成员的底层表示取决于目标。
 
-| 错误                    | 含义与边界                                                 |
-| ----------------------- | ---------------------------------------------------------- |
-| `NoError`               | 当前解析路径没有记录错误，协议约束由程序显式检查           |
-| `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文   |
-| `NoMatch`               | `select` 找不到匹配标签时应报告的错误                     |
-| `StackOutOfBounds`      | Parser 访问报头栈的 `next`、`last` 等操作超出允许范围      |
-| `HeaderTooShort`        | 可变长提取所需宽度超过目的报头声明的容量                   |
-| `ParserTimeout`         | Parser 执行超过目标允许的时间限制                          |
+| 错误 | 含义与边界 |
+| ---- | ---- |
+| `NoError` | 本次解析未记录错误 |
+| `PacketTooShort` | 从当前游标开始，剩余数据不足以完成 `extract`、`lookahead` 或 `advance` |
+| `NoMatch` | `select` 的键与所有标签均不匹配 |
+| `StackOutOfBounds` | 报头栈解析索引已达到容量时访问 `next`，或解析索引为 0 时访问 `last` |
+| `HeaderTooShort` | 可变长提取请求的宽度超过 `varbit` 字段的声明上限 |
+| `ParserTimeout` | Parser 超过目标设定的解析时限 |
 | `ParserInvalidArgument` | 解析操作的参数不满足实现要求，例如目标要求按字节对齐的长度 |
 
-可变长提取的多个条件同时不满足时，BMv2 报告最先失败的检查。对齐、剩余输入和报头容量的检查顺序及示例见 [6.6.2 节](../docs/06-Parser解析器.md#662-可变宽度-extracthdr-bits)。
+可变长提取同时违反多项条件时，BMv2 依次检查字节对齐、剩余输入和报头容量，报告最先失败的一项。见[可变宽度提取示例](../docs/06-Parser解析器.md#662-可变宽度-extracthdr-bits)。
 
-本教程的 p4c/BMv2 组合在 `select` 没有匹配分支且没有兜底分支时会结束解析，但 `parser_error` 仍为 `NoError`。需要记录 `NoMatch` 时，可按 [6.4.1 节](../docs/06-Parser解析器.md#641-select-表达式)显式添加兜底检查。普通报头栈下标另有规则，编译期已知的非法下标会在编译时被拒绝。
+实测 `simple_switch` 向已满报头栈的 `next` 提取时会记录 `StackOutOfBounds`。本节的 PSA 对照在使用报头栈时，生成的 JSON 引用了未声明的栈，`psa_switch` 加载时会报错。栈下标和 `last` 的边界另见[报头栈操作](../docs/05-类型系统.md#592-操作与边界)。
 
-解析错误是否导致丢包由架构及后续处理决定。在 V1Model 中，Ingress 可以检查 `standard_metadata_t` 的 `parser_error` 字段，再明确执行丢弃逻辑。
+在这两个 BMv2 目标上，`select` 的其他标签都未匹配时，省略兜底分支或使用 `default: reject` 都会结束解析，后续控制块仍读到 `NoError`。需要报告 `NoMatch` 时，让兜底分支转到调用 `verify(false, error.NoMatch)` 的状态。见 [`select` 示例](../docs/06-Parser解析器.md#641-select-表达式)。
+
+在 `simple_switch` 中，Ingress 和 Egress 的 `standard_metadata_t` 参数都通过 `parser_error` 提供入口 Parser 的结果。在 `psa_switch` 中，两侧控制块各自的输入元数据通过 `parser_error` 提供本侧 Parser 的结果。程序可检查该字段决定是否丢弃报文。见 [V1Model 与 PSA 对照](../docs/16-PSA与TNA简介.md#163-v1model-与-psa-对照)。
 
 ## A.3 匹配种类 `match_kind`
 
