@@ -161,18 +161,30 @@ TNA 的 intrinsic metadata 提供端口、解析状态和流量管理等信息�
 
 ### 16.4.2 状态操作与硬件约束
 
-TNA 的 `Register<T, I>` 与 `RegisterAction<T, I, U>` 配合使用。后者绑定一个寄存器实例，通过实现 `apply` 定义读改写逻辑，再用 `execute(index)` 执行。一次 `execute` 对指定单元的读改写是原子的，`apply` 中的计算须满足状态 ALU 的限制。接口见 [`tofino1_base.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino/bf-p4c/p4include/tofino1_base.p4)。
+`Register<T, I>` 定义按索引访问的状态数组，`T` 是单元类型，`I` 是索引类型。`RegisterAction<T, I, U>` 绑定一个寄存器。在 `apply` 中通过 `inout` 参数读取和更新单元，通过 `out` 参数给出 `execute(index)` 的返回值，类型为 `U`。接口见 [`tofino1_base.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino/bf-p4c/p4include/tofino1_base.p4#L633-L725)。
 
-同一头文件还定义了 `Counter`、`Meter`、`Lpf`、`Wred`、`Mirror`、`Digest`、`Resubmit` 等对象。使用时按 TNA 接口核对构造参数、调用位置和数据格式。
+下面的代码在 ingress control 中声明 1024 个初值为 0 的计数单元。用 0~1023 的 `bit<32>` 索引调用 `increment.execute(index)`，指定单元加 1，调用者得到递增前的值。
 
-硬件编译时需要同时满足几类限制：
+```p4
+Register<bit<32>, bit<32>>(1024, 0) counts;
+RegisterAction<bit<32>, bit<32>, bit<32>>(counts) increment = {
+    void apply(inout bit<32> value, out bit<32> previous) {
+        previous = value;
+        value = value + 1;
+    }
+};
+```
 
-- **流水线依赖**：有数据依赖的操作需要按可实现的顺序放置。一张表可能分布在多个 stage，多张表也可能共享一个 stage，具体结果由编译器的资源映射决定。
-- **查找与存储资源**：匹配键宽度、表项数、SRAM/TCAM 分配、动作数据都可能限制放置。
-- **字段与状态资源**：报文头向量（PHV）的空间和访问方式、状态 ALU 能执行的操作，都会影响程序能否映射。
-- **解析与反解析能力**：可解析的深度、提取方式和输出格式有目标限制。反复 recirculate 还会增加内部处理流量，影响吞吐与时延。
+一次 `execute` 把指定单元的读取、计算和写回合在一次原子操作中。分开调用 `read` 和 `write` 时，单次 extern 调用的原子性只覆盖各自的操作。见[第 12.6.2 节](12-外部对象Extern.md#1262-原子性与-bmv2-的实现边界)。
 
-检查编译结果时，应区分语言规则与硬件能力。P4₁₆ 没有浮点类型，运行时算术的支持范围还受目标限制。编译期常量表达式由编译器求值，逐包计算则需要相应硬件资源。遇到资源不足、依赖无法满足或不支持的操作时，结合诊断与资源报告判断原因。
+`apply` 中的计算需要映射到目标状态 ALU 的指令和操作数。Tofino 1 和 Tofino 2 每个寄存器最多绑定四个 `RegisterAction`，这个上限由 Tofino 后端检查。见 [p4c 的寄存器动作检查](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino/bf-p4c/midend/register_read_write.cpp#L43-L81)。
+
+目标编译还会检查流水级和其他硬件资源。诊断和资源报告中常见的限制有以下几类。
+
+- **流水线依赖**。有数据依赖的操作需要按可实现的顺序放置。一张表可能分布在多个流水级，多张表也可能共享一个流水级。
+- **查找与存储资源**。匹配键宽度、表项数、SRAM/TCAM 和动作数据都会影响表的放置。
+- **报文字段资源**。报文头向量（PHV）的空间及各流水级的访问能力会影响字段分配。
+- **解析与反解析能力**。解析深度、提取方式和输出格式受目标限制。
 
 ### 16.4.3 公开工具链与硬件部署
 
