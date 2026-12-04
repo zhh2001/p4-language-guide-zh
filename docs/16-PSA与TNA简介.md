@@ -122,16 +122,20 @@ PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略
 
 ## 16.3 V1Model 与 PSA 对照
 
-| 项目           | V1Model / 本教程的 BMv2 目标                                       | PSA                                                 |
-| -------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| 可编程块       | Parser、VerifyChecksum、Ingress、Egress、ComputeChecksum、Deparser | ingress、egress 各有 parser、control、deparser      |
-| 普通路径的头部 | ingress 到 egress 传递已解析的头部状态                             | ingress 反解析，egress 重新解析                     |
-| 架构元数据     | `standard_metadata_t` 集中提供                                     | 按阶段拆分输入与输出结构                            |
-| 普通转发       | 设置 `egress_spec`，丢弃有专用语义                                 | 设置输出选择并清除 ingress 的 `drop`                |
-| 多播           | 设置 `mcast_grp`，控制平面配置复制组                               | 设置 `multicast_group` 并允许转发，控制平面配置 PRE |
-| 解析错误       | `standard_metadata.parser_error`                                   | ingress、egress control 各自读取 `parser_error`     |
-| 摘要           | `digest<T>(receiver, data)`                                        | `Digest<T>` 实例及 `pack(data)`，调用位置不同       |
-| 本机编译、执行 | `p4c-bm2-ss`、`simple_switch` / `simple_switch_grpc`               | `p4c-bm2-psa`、`psa_switch`                         |
+| 项目 | V1Model / 本教程的 BMv2 目标 | PSA |
+| ---- | ------------------------------- | -------- |
+| 可编程块 | Parser、VerifyChecksum、Ingress、Egress、ComputeChecksum、Deparser | ingress、egress 各有 parser、control、deparser |
+| 普通路径的头部 | ingress 到 egress 传递已解析的头部状态 | ingress 反解析，egress 重新解析 |
+| 架构元数据 | `standard_metadata_t` 集中提供 | 按阶段拆分输入与输出结构 |
+| 普通单播 | `mcast_grp` 为 0 时，由 `egress_spec` 选择出端口 | `send_to_port(ostd, port)` 写入出端口，清除多播组和 `drop` |
+| 多播 | 设置非零的 `mcast_grp` | `multicast(ostd, group)` 设置组号并清除 `drop` |
+| 解析错误 | `standard_metadata.parser_error` | ingress、egress control 各自读取 `parser_error` |
+| 摘要 | `digest<T>(receiver, data)` | `Digest<T>` 实例及 `pack(data)`，调用位置不同 |
+| 本机编译、执行 | `p4c-bm2-ss`、`simple_switch` / `simple_switch_grpc` | `p4c-bm2-psa`、`psa_switch` |
+
+`simple_switch` 在 Ingress 结束时优先处理非零的 `mcast_grp`。先调用 `mark_to_drop` 再写入有效组号，报文仍会按组复制。PSA 的 `drop` 优先于 `multicast_group`，在 `ingress_drop` 之后只写组号，报文仍会丢弃。把多播改为单播时，V1Model 需要清零 `mcast_grp`，PSA 的 `send_to_port` 已包含这一步。
+
+两个目标都由控制平面配置 PRE 的多播组。同一组内，一个出端口可以对应多个复制标识，每个复制项各产生一份副本。V1Model 的 Egress 通过 `standard_metadata.egress_rid` 读取复制标识，PSA 的 Egress 通过 `istd.instance` 读取。发往空组或未配置的组时，均无报文输出。
 
 P4Runtime 定义控制平面通信，PSA、V1Model 等架构定义数据平面接口，具体控制服务由目标实现提供。例如，V1Model 的 `simple_switch_grpc` 提供 P4Runtime，本章的 `psa_switch` 实验使用文件收发。BMv2 各目标的接口见[官方说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/targets/README.md)。
 
