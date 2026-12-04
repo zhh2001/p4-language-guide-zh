@@ -151,11 +151,13 @@ TNA（Tofino Native Architecture）描述 Tofino 的可编程处理接口，包�
 
 ### 16.4.1 Pipeline 与物理 pipe
 
-一个 TNA `Pipeline` 实例连接 ingress、egress 各自的 parser、control 和 deparser。芯片的物理 pipe 数量、可用端口及其映射由具体型号和设备配置决定。
+一个 TNA `Pipeline` 实例把 ingress 和 egress 各自的 Parser、Control 和 Deparser 装成一条逻辑流水线。`Switch` 通过必选参数 `pipe0` 和可选参数 `pipe1`、`pipe2`、`pipe3` 接收这些实例。`Switch(pipe) main;` 将名为 `pipe` 的实例传给 `pipe0`。接口见 [`tofino1_arch.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino/bf-p4c/p4include/tofino1_arch.p4)。
 
-公开的 [`tofino1_arch.p4`](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/tofino/bf-p4c/p4include/tofino1_arch.p4)中，`Switch` 接口包含一个必选和三个可选的 `Pipeline` 参数，用于描述逻辑 pipeline。逻辑实例与物理 pipe 的部署关系，以及表和状态的作用域，由驱动与控制平面配置。
+部署配置通过 `p4_pipeline_name` 引用 `Pipeline` 实例名，用 `pipe_scope` 列出该实例要部署到的设备逻辑 pipe 编号。物理 pipe 数量及端口映射取决于芯片型号和设备配置。例如，`pipeline_profile_a` 可部署到 pipe 0 和 2，`pipeline_profile_b` 可部署到 pipe 1 和 3。见 [Open P4Studio 的多 pipe 配置](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/pkgsrc/p4-examples/tofino/multipipe_custom_bfrt.conf.in)。
 
-TNA 的 intrinsic metadata 提供端口、解析状态、流量管理等信息，普通用户元数据从 ingress 到 egress 的传递则需按目标约定安排。
+对于支持 `EntryScope` 属性的表，控制平面可通过 BF Runtime 设置表项在该实例覆盖的哪些 pipe 上共用。接口见 [BF Runtime 表属性](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/pkgsrc/bf-drivers/include/bf_rt/bf_rt_table_attributes.h)。
+
+TNA 的 intrinsic metadata 提供端口、解析状态和流量管理等信息。要把用户元数据从 ingress 传到 egress，可以用内部报头携带所需字段，由 Ingress Deparser 写出，再由 Egress Parser 提取。Egress Deparser 在生成端口输出的报文时省去这个内部报头。见 Open P4Studio 的 [`tna_bridged_md` 示例](https://github.com/p4lang/open-p4studio/blob/36838d82a59b0334d9368d6401c4ed6bd5fee214/pkgsrc/p4-examples/p4_16_programs/tna_bridged_md/tna_bridged_md.p4)。
 
 ### 16.4.2 状态操作与硬件约束
 
