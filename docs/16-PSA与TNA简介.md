@@ -32,13 +32,15 @@ PSA 包含六个 P4 可编程块，以及 PRE、BQE 两个固定功能块。普�
 
 PRE（Packet Replication Engine）承担多播、克隆相关的复制处理，BQE（Buffering Queuing Engine）位于 egress 之后，承担输出缓冲与排队。二者是固定功能块，由控制平面配置和报文元数据选择架构规定的行为。
 
-普通报文经 ingress deparser 重组为字节流，再进入 egress parser。Ingress 和 egress 可以使用同一个 `headers_t` 类型定义，egress 中的头部值和有效性由它自己的 parser 建立。两侧报文格式相同时，可以复用解析、反解析代码。
+普通单播或多播报文进入 `EgressParser` 时，字节流由 `IngressDeparser` 输出的报头和 `IngressParser` 未提取的负载组成。`EgressParser` 重新提取报头并建立有效位。两侧可以共用 `headers_t` 类型和解析代码。实测在 Ingress 修改 EtherType 后，`EgressParser` 会按改写后的值选择解析分支。
+
+架构向 `EgressParser` 提供出端口 `istd.egress_port` 和路径 `istd.packet_path`。普通单播的路径为 `NORMAL_UNICAST`，普通多播为 `NORMAL_MULTICAST`。程序可在 `IngressDeparser` 中写入 `normal_meta`，接收值的是 `EgressParser` 的同名参数。对 `normal_meta` 的赋值须置于只在 `psa_normal(istd)` 成立时执行的分支。
 
 Resubmit 重新处理本次 ingress parser 收到的原始报文字节，recirculate 则在 egress deparser 之后，把重组后的报文送回 ingress parser。
 
-PSA 为不同报文路径分别定义用户元数据参数。普通路径由 ingress deparser 的 `normal_meta` 传给 egress parser，克隆、resubmit、recirculate 使用各自参数。Deparser 按 `psa_normal`、`psa_clone_i2e` 等路径判断函数决定是否填写相应输出。
+克隆、resubmit 和 recirculate 分别使用各自的用户元数据参数。Deparser 通过 `psa_clone_i2e` 等函数判断何时填写对应的输出。
 
-p4c `1.2.5.10` 的 BMv2 PSA 后端在 deparser 中调用 `psa_normal` 并赋值 `normal_meta` 时会报 `unsupported`。16.6 节的可运行示例将这些路径元数据设为空结构。
+本节实测的 `p4c-bm2-psa` 后端会拒绝在 Deparser 中调用 `psa_normal` 或使用 `if`，诊断为 `unsupported`。[16.6.2 节的双端口示例](#1662-一个完整的双端口示例)使用空的路径元数据结构。
 
 ### 16.2.2 输入、输出元数据
 
@@ -260,12 +262,12 @@ PSA_Switch(ip, PacketReplicationEngine(), ep, BufferingQueueingEngine()) main;
 
 ```bash
 command -v p4c-bm2-psa psa_switch
-p4c-bm2-psa --std p4-16 --Werror \
+p4c-bm2-psa --std p4-16 --Werror --Wdisable=unused \
   -o build/ch16/psa_pair.json build/ch16/psa_pair.p4
 build/p4-tools/bin/python -c 'import scapy; print(scapy.__version__)'
 ```
 
-虚拟环境按[第 1 章](01-环境搭建.md#133-python-解释器与依赖)准备。BMv2 构建时需启用 `psa_switch` 目标。
+`--Wdisable=unused` 用于忽略架构文件中本例用不到的声明。虚拟环境按[第 1 章](01-环境搭建.md#133-python-解释器与依赖)准备。BMv2 构建时需启用 `psa_switch` 目标。
 
 ### 16.6.3 用 PCAP 验证转发与丢弃
 
