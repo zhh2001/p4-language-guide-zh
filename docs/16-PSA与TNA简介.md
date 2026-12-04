@@ -44,20 +44,25 @@ Resubmit 重新处理本次 ingress parser 收到的原始报文字节，recircu
 
 ### 16.2.2 输入、输出元数据
 
-PSA 按阶段与方向划分元数据，以下只列迁移时常用的字段，完整定义以目标工具链的 `psa.p4` 为准。
+下表列出迁移时常用的 PSA 元数据，完整字段见目标工具链的 `psa.p4`。
 
-| 类型                                  | 主要字段与用途                                                                     |
-| ------------------------------------- | ---------------------------------------------------------------------------------- |
-| `psa_ingress_parser_input_metadata_t` | `ingress_port`、`packet_path`，提供入口端口与到达路径                              |
-| `psa_ingress_input_metadata_t`        | 另含 `ingress_timestamp`、`parser_error`，供 ingress control 读取                  |
-| `psa_ingress_output_metadata_t`       | `drop`、`egress_port`、`multicast_group`、`class_of_service`、克隆与 resubmit 字段 |
-| `psa_egress_parser_input_metadata_t`  | `egress_port`、`packet_path`                                                       |
-| `psa_egress_input_metadata_t`         | 另含 `instance`、`class_of_service`、`egress_timestamp`、`parser_error`            |
-| `psa_egress_output_metadata_t`        | `drop` 与克隆字段，输出端口由 ingress 选择                                         |
+| 类型 | 主要字段与用途 |
+| ---- | -------------- |
+| `psa_ingress_parser_input_metadata_t` | `ingress_port`、`packet_path`，提供入端口与到达路径 |
+| `psa_ingress_input_metadata_t` | 除入端口和路径外，Ingress 还可读取 `ingress_timestamp`、`parser_error` |
+| `psa_ingress_output_metadata_t` | `drop`、`egress_port`、`multicast_group`、`class_of_service`、克隆与重提交字段 |
+| `psa_egress_parser_input_metadata_t` | `egress_port`、`packet_path`，提供出端口与到达路径 |
+| `psa_egress_input_metadata_t` | 除出端口和路径外，Egress 还可读取 `instance`、`class_of_service`、`egress_timestamp`、`parser_error` |
+| `psa_egress_output_metadata_t` | `drop` 与克隆字段 |
+| `psa_egress_deparser_input_metadata_t` | `egress_port`，供 EgressDeparser 读取 |
 
-`packet_path` 用于区分 `NORMAL`、`NORMAL_UNICAST`、`NORMAL_MULTICAST`、`CLONE_I2E`、`CLONE_E2E`、`RESUBMIT`、`RECIRCULATE` 等到达路径。解析错误通过相应 control 输入的 `parser_error` 检查。
+`packet_path` 用于区分 `NORMAL`、`NORMAL_UNICAST`、`NORMAL_MULTICAST`、`CLONE_I2E`、`CLONE_E2E`、`RESUBMIT`、`RECIRCULATE` 等到达路径。
 
-**Ingress 的 `drop` 初始为 `true`，egress 的 `drop` 初始为 `false`**。普通单播需要设置输出端口并清除 ingress 的丢弃标记，`send_to_port(ostd, port)` 会完成这两步，同时将 `multicast_group` 置零。它保留已有的 resubmit 和克隆请求，`ingress_drop` 则阻止普通转发与 resubmit，独立的克隆请求仍可生效。
+Ingress 和 Egress 分别从各自的输入元数据 `istd.parser_error` 读取对应 Parser 的解析结果。以太网帧短于 14 字节时，提取以太网头会失败，Ingress 读到 `error.PacketTooShort`。如果报文已通过入口解析，`EgressParser` 提取后续报头时仍可能遇到字节不足，此时 Egress 读到自己的 `error.PacketTooShort`，此前成功提取的报头仍有效。
+
+**Ingress 的 `ostd.drop` 初值为 `true`**。只设置 `ostd.egress_port` 时，Ingress 仍会丢弃报文。普通单播可调用 `send_to_port(ostd, port)`，它写入 `egress_port`，将 `drop` 设为 `false`，并将 `multicast_group` 清零。已有的克隆和重提交请求继续参与路径选择。`ingress_drop(ostd)` 将 `drop` 设为 `true`。Ingress 结束时先处理克隆请求，再根据 `drop` 决定是否继续重提交或正常转发。
+
+**Egress 的 `ostd.drop` 初值为 `false`**。`egress_drop(ostd)` 将它设为 `true`，使当前报文在 Egress 被丢弃。
 
 `PortId_t` 等架构类型的底层位宽由实现选择。本机 BMv2 头文件将 `PortId_t` 定义为以 `bit<32>` 为底层的新类型，示例用 `(PortId_t) 1` 显式构造端口值。涉及控制平面表示时，还需按架构文件中的类型翻译声明处理。
 
