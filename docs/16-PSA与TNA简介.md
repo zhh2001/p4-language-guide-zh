@@ -88,9 +88,11 @@ package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
 
 | PSA 接口 | 需要注意的语义 |
 | -------- | ------------ |
-| `Counter<W, S>`、`DirectCounter<W>` | `W` 是计数值类型，如 `bit<64>`，`S` 是索引类型 |
-| `Meter<S>`、`DirectMeter` | `execute` 返回 `PSA_MeterColor_t`，程序据此决定报文处理方式 |
-| `Register<T, S>` | `read(index)` 返回 `T`，`write(index, value)` 写入，未提供初值时元素的初始值未定义 |
+| `Counter<W, S>` | `count(index)` 更新指定项，构造时可选择包数、字节数或两者。`W` 是计数值类型，`S` 是索引类型 |
+| `DirectCounter<W>` | 通过 `psa_direct_counter` 绑定表，在该表的动作中调用 `count()` 更新对应表项的计数 |
+| `Meter<S>` | `execute(index)` 按索引计量，`execute(index, color)` 还考虑报文已有的颜色，两者都返回 `PSA_MeterColor_t` |
+| `DirectMeter` | 通过 `psa_direct_meter` 绑定表，在该表的动作中调用 `execute()` 或 `execute(color)` |
+| `Register<T, S>` | `read(index)` 返回 `T` 类型的值，`write(index, value)` 更新指定项。构造时可指定初值，省略时初值未定义 |
 | `Hash<O>` | `O` 是返回值类型，支持的算法和资源范围取决于目标 |
 | `Checksum<W>` | 构造时选择算法，`update(data)` 提供待计算的数据，`get()` 返回类型为 `W` 的校验值 |
 | `InternetChecksum` | `get()` 返回 16 位反码校验和，可用 `add` 和 `subtract` 增量更新 |
@@ -102,6 +104,12 @@ package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
 本章使用的 `p4c-bm2-psa` 在 `IngressDeparser` 拒绝了 `Digest.pack`，也在两侧的 Parser 和 Deparser 拒绝了 `Checksum.update`。将 `Digest.pack` 放入 Ingress 或 Egress 控制块的测试能生成 JSON，`psa_switch` 加载时会因 `generate_digest` 的参数个数不符而退出。
 
 PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略 `clear()` 时会累加前面报文的数据。在 `EgressParser` 或 `EgressDeparser` 中，多个出方向工作线程可能交错操作同一个实例。双出端口实测中，即使每帧都调用 `clear()`，仍会出现错误的校验值。
+
+本章的 `psa_switch` 在三种索引计数模式下都同时累计包数和字节数。使用 `psa_direct_counter` 的测试表能匹配并转发报文。生成的 JSON 缺少计数器绑定，Thrift 查询表项计数时返回 `COUNTERS_DISABLED`。
+
+索引计量器配置速率后，实测包计量和字节计量均能返回绿、黄、红三种颜色。本章的 BMv2 将 `execute(index, color)` 当作 `execute(index)` 处理，实测传入 `RED` 也能返回 `GREEN`。`DirectMeter.execute()` 在编译时被 `p4c-bm2-psa` 拒绝。
+
+本章的 `p4c-bm2-psa` 拒绝带初值的 `Register(size, initial_value)`。实验可在发包前通过 Thrift 写入初值，再在数据平面调用 `read` 和 `write`。
 
 需要原子读改写时，应按[第 12 章](12-外部对象Extern.md)的方法明确寄存器操作的原子范围，并核对目标支持。
 
