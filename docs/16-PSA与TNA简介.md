@@ -208,26 +208,84 @@ PNA（Portable NIC Architecture）描述网卡如何处理网络端口与主机�
 
 ### 16.6.1 按报文行为迁移
 
-迁移时可以保留协议头定义、与目标无关的匹配逻辑，再逐项处理架构差异：
+迁移时可以保留协议头定义和与目标无关的匹配逻辑，再逐项处理架构差异。
 
-1. 确定两个 parser/deparser 之间实际传输的字节格式，以及 egress 需要重新提取的字段。
+1. 确定 Ingress Deparser 输出的字节格式，以及 Egress Parser 需要重新提取的字段。
 2. 为普通、克隆、resubmit、recirculate 路径分别确定元数据的产生点与使用点，并为循环路径设置终止条件。
 3. 改写端口选择、丢弃、多播、解析错误和校验和处理，检查字段初值与类型转换。
 4. 替换 extern 的构造、方法和调用位置，并核对初值、索引范围与原子性。
 5. 调整控制平面对象、端口映射、PRE 配置和目标启动方式，按新生成的接口描述查找对象 ID。
-6. 用同一组输入报文与期望结果验证两个版本，再对新架构特有路径补充测试。
+6. 用同一组报文检查两个版本的出端口、报文内容和丢弃结果，再对新架构特有路径补充测试。
 
 ### 16.6.2 一个完整的双端口示例
 
-下面的程序在端口 1、2 之间双向转发，解析不出完整以太网头或来自其他端口时丢弃。转发方向由入端口决定，可用它观察 PSA 的六个块如何连接。
+两个版本都在端口 1、2 之间双向转发，解析不出完整以太网头或来自其他端口的报文均丢弃。转发时保留以太网头和未解析负载。
 
-从仓库根目录创建输出目录：
+在仓库根目录运行下面的命令，创建实验目录。
 
 ```bash
 mkdir -p build/ch16
 ```
 
-将以下代码保存为 `build/ch16/psa_pair.p4`。这里包含 p4c 的 `bmv2/psa.p4`，使用 BMv2 的类型定义，换用其他目标时应选择对应工具链的架构文件。
+将 V1Model 版本保存为 `build/ch16/v1model_pair.p4`。Ingress 通过 `egress_spec` 指定出端口，其他情况调用 `mark_to_drop`。
+
+```p4
+#include <core.p4>
+#include <v1model.p4>
+
+header ethernet_t {
+    bit<48> dst;
+    bit<48> src;
+    bit<16> ether_type;
+}
+struct headers_t { ethernet_t ethernet; }
+struct empty_t { }
+
+parser ParserImpl(packet_in packet, out headers_t hdr, inout empty_t meta,
+                  inout standard_metadata_t sm) {
+    state start {
+        packet.extract(hdr.ethernet);
+        transition accept;
+    }
+}
+
+control VerifyChecksumImpl(inout headers_t hdr, inout empty_t meta) {
+    apply { }
+}
+
+control IngressImpl(inout headers_t hdr, inout empty_t meta,
+                    inout standard_metadata_t sm) {
+    apply {
+        if (sm.parser_error != error.NoError || !hdr.ethernet.isValid()) {
+            mark_to_drop(sm);
+        } else if (sm.ingress_port == 1) {
+            sm.egress_spec = 2;
+        } else if (sm.ingress_port == 2) {
+            sm.egress_spec = 1;
+        } else {
+            mark_to_drop(sm);
+        }
+    }
+}
+
+control EgressImpl(inout headers_t hdr, inout empty_t meta,
+                   inout standard_metadata_t sm) {
+    apply { }
+}
+
+control ComputeChecksumImpl(inout headers_t hdr, inout empty_t meta) {
+    apply { }
+}
+
+control DeparserImpl(packet_out packet, in headers_t hdr) {
+    apply { packet.emit(hdr.ethernet); }
+}
+
+V1Switch(ParserImpl(), VerifyChecksumImpl(), IngressImpl(), EgressImpl(),
+         ComputeChecksumImpl(), DeparserImpl()) main;
+```
+
+将 PSA 版本保存为 `build/ch16/psa_pair.p4`。它使用 BMv2 的 `<bmv2/psa.p4>`。Ingress 通过 `send_to_port` 选择出端口，其他情况保留默认的丢弃决定。
 
 ```p4
 #include <core.p4>
@@ -311,77 +369,99 @@ EgressPipeline(EgressParserImpl(), EgressImpl(), EgressDeparserImpl()) ep;
 PSA_Switch(ip, PacketReplicationEngine(), ep, BufferingQueueingEngine()) main;
 ```
 
-程序只解析以太网头，剩余字节作为未解析负载保留。Ingress deparser 输出以太网头后，目标接上该负载。Egress parser 从重组后的字节流中提取头部，egress deparser 再完成相同的重组过程。
+PSA 的 Ingress Deparser 输出以太网头后，目标接上未解析负载。Egress Parser 从重组后的字节流重新提取以太网头，Egress Deparser 再将它写出。
 
-编译并检查实验依赖：
+检查工具是否齐全并编译两个版本：
 
 ```bash
-command -v p4c-bm2-psa psa_switch
+command -v p4c-bm2-ss simple_switch p4c-bm2-psa psa_switch
+p4c-bm2-ss --std p4-16 --Werror --Wdisable=unused \
+  -o build/ch16/v1model_pair.json build/ch16/v1model_pair.p4
 p4c-bm2-psa --std p4-16 --Werror --Wdisable=unused \
   -o build/ch16/psa_pair.json build/ch16/psa_pair.p4
-build/p4-tools/bin/python -c 'import scapy; print(scapy.__version__)'
+build/p4-tools/bin/python -c 'import scapy'
 ```
 
 `--Wdisable=unused` 用于忽略架构文件中本例用不到的声明。虚拟环境按[第 1 章](01-环境搭建.md#133-python-解释器与依赖)准备。BMv2 构建时需启用 `psa_switch` 目标。
 
 ### 16.6.3 用 PCAP 验证转发与丢弃
 
-将以下脚本保存为 `build/ch16/verify_pair.py`，使用上一步选定的 Python 运行。脚本通过 BMv2 的文件接口收发，可用普通用户运行。实测的 `psa_switch`（BMv2 `1.15.0-2bdd0b7b`）在没有输出报文时生成空 PCAP 文件，脚本将其视为零帧。`--thrift-port 9096` 须为空闲端口，若冲突可修改该值。
+将以下脚本保存为 `build/ch16/verify_pair.py`。两个交换机读取同一组输入 PCAP，各自保存输出 PCAP 和日志。实验通过文件接口收发，可用普通用户运行。
 
 ```python
-from pathlib import Path
-from contextlib import closing
 import subprocess
+from contextlib import closing
+from pathlib import Path
+from shutil import copyfile
+from tempfile import mkdtemp
+
 from scapy.utils import PcapWriter, RawPcapReader
 
 root = Path(__file__).resolve().parent
+run_dir = Path(mkdtemp(prefix="pair-", dir=root))
+
 
 def frame(port, length):
     header = bytes.fromhex("02000000000202000000000188b5")
     return header + bytes([port]) * (length - len(header))
 
-valid = {p: [frame(p, n) for n in (60, 128, 1514)] for p in (1, 2)}
-inputs = {1: valid[1] + [b"\x00" * 10], 2: valid[2], 3: [frame(3, 60)]}
-for port, packets in inputs.items():
-    with PcapWriter(str(root / f"p{port}_in.pcap"), linktype=1) as writer:
-        writer.write(packets)
-    (root / f"p{port}_out.pcap").unlink(missing_ok=True)
 
-command = ["psa_switch", "--use-files", "0", "--device-id", "16",
-           "--thrift-port", "9096", "--log-console",
-           "--notifications-addr", f"ipc://{root}/notifications.ipc",
-           "-i", "1@p1", "-i", "2@p2", "-i", "3@p3", "psa_pair.json"]
-with (root / "switch.log").open("w") as log:
-    try:
-        result = subprocess.run(command, cwd=root, stdout=log,
-                                stderr=subprocess.STDOUT, timeout=5)
-    except subprocess.TimeoutExpired:
-        pass  # 文件读完后交换机仍常驻；run 已结束并回收此子进程。
-    else:
-        raise RuntimeError(f"交换机提前退出：{result.returncode}，请查看 switch.log")
-
-def packets(port):
-    path = root / f"p{port}_out.pcap"
-    if path.stat().st_size == 0:  # 此版本在没有输出报文时不刷新 PCAP 文件头。
+def packets(path):
+    if path.stat().st_size == 0:
         return []
     with closing(RawPcapReader(str(path))) as reader:
         return [data for data, _ in reader]
 
-assert packets(1) == valid[2], "端口 2 → 1 的报文不一致"
-assert packets(2) == valid[1], "端口 1 → 2 的报文不一致"
-assert packets(3) == [], "端口 3 不应有输出"
-text = (root / "switch.log").read_text()
-assert text.count("Dropping packet at the end of ingress") == 2
-print("PASS: 6 帧双向转发且逐字节一致，2 帧按预期丢弃")
+
+def verify(switch, program):
+    work = run_dir / switch
+    work.mkdir()
+    for port in inputs:
+        name = f"p{port}_in.pcap"
+        copyfile(run_dir / name, work / name)
+
+    command = [switch, "--use-files", "0", "--thrift-port", "0",
+               "--log-console", "--log-level", "debug",
+               "--notifications-addr", "ipc://notifications.ipc",
+               "-i", "1@p1", "-i", "2@p2", "-i", "3@p3",
+               str(root / program)]
+    log_path = work / "switch.log"
+    with log_path.open("w") as log:
+        try:
+            result = subprocess.run(command, cwd=work, stdout=log,
+                                    stderr=subprocess.STDOUT, timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        else:
+            raise RuntimeError(f"{switch} 提前退出（状态 {result.returncode}），见 {log_path}")
+
+    assert packets(work / "p1_out.pcap") == valid[2], f"{switch} 端口 2 → 1 不一致"
+    assert packets(work / "p2_out.pcap") == valid[1], f"{switch} 端口 1 → 2 不一致"
+    assert packets(work / "p3_out.pcap") == [], f"{switch} 端口 3 出现输出"
+    drops = log_path.read_text().count("Dropping packet at the end of ingress")
+    assert drops == 3, f"{switch} 在 ingress 丢弃了 {drops} 帧，预期 3 帧"
+
+
+valid = {port: [frame(port, n) for n in (14, 60, 128, 1514)] for port in (1, 2)}
+short = b"\x00" * 13
+inputs = {1: valid[1] + [short], 2: valid[2] + [short], 3: [frame(3, 60)]}
+for port, frames in inputs.items():
+    with PcapWriter(str(run_dir / f"p{port}_in.pcap"), linktype=1) as writer:
+        writer.write(frames)
+
+print(f"本次实验目录 {run_dir}")
+verify("simple_switch", "v1model_pair.json")
+verify("psa_switch", "psa_pair.json")
+print("PASS 两个版本均转发 8 帧且逐字节一致，3 帧按预期丢弃")
 ```
 
 ```bash
 build/p4-tools/bin/python build/ch16/verify_pair.py
 ```
 
-测试输入包含两个方向各 3 帧（60、128、1514 字节，不含 FCS），另有 1 帧仅 10 字节的短报文和 1 帧来自端口 3 的报文。期望输出为六帧逐字节一致的转发结果，另两帧在 ingress 被丢弃。程序检查范围是以太网头，短报文用于触发头部提取失败。
+端口 1、2 各收到 4 帧带完整以太网头的报文（14、60、128、1514 字节，不含 FCS）和一帧 13 字节短报文。14 字节恰好填满以太网头，13 字节会触发提取失败。端口 3 另收到一帧 60 字节的报文。每个版本应转发 8 帧，并在 ingress 丢弃两帧短报文和端口 3 的报文。
 
-`psa_switch` 读完输入后仍驻留，因此脚本在 5 秒后终止并回收自己启动的子进程，再检查 PCAP 和日志，全部断言通过后输出 `PASS`。机器启动较慢时可调大 `timeout`。编译失败时查看编译器诊断，运行失败时检查 `build/ch16/switch.log`。
+交换机读完输入后仍驻留。脚本等待 5 秒后回收子进程，再核对端口 1、2 的帧内容和顺序、端口 3 的空输出以及日志中的丢包数。运行失败时查看本次实验目录下对应交换机的 `switch.log`。
 
 ## 16.7 按目标与工具链选型
 
