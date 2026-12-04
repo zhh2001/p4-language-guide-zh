@@ -146,11 +146,20 @@ extern packet_out {
 action NoAction() { }
 ```
 
-`NoAction` 的动作体为空，执行后报头、元数据以及已经设置的转发或丢弃状态保持原样。
+`NoAction()` 由 `core.p4` 提供。直接调用或由表执行时，报头、元数据和已经设置的出端口或丢弃标记都保持原值。见 [`NoAction` 与 `mark_to_drop`](../docs/07-控制块与动作.md#77-noaction-与-mark_to_drop)。
 
-表省略 `default_action` 时，编译器将默认动作补为 `NoAction`，并将它加入动作列表。显式指定其他默认动作时，未命中便执行所指定的动作及其参数。
+省略 `default_action` 时，编译器将默认动作设为 `NoAction`，并在 `actions` 尚未列出它时补入该动作。显式设置 `default_action` 可以指定加载程序时安装的默认动作及其参数。
 
-未命中而执行默认动作时，`apply().hit` 仍为 `false`。表的声明与返回值见[第 8 章](../docs/08-匹配动作表.md)。
+p4c 为自动补入 `actions` 的 `NoAction` 加上 `@defaultonly`。若要在源码的普通表项中使用 `NoAction`，就在 `actions` 中显式列出它。见 [p4c 补齐默认动作的实现](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/frontends/p4/createBuiltins.cpp#L119-L162)。
+
+表执行 `NoAction` 时，`apply()` 仍会报告查表结果。
+
+| 情况 | `hit` | `miss` | `action_run` |
+| ---- | ----- | ------ | ------------ |
+| 命中使用 `NoAction` 的表项 | `true` | `false` | `NoAction` |
+| 未命中并执行默认动作 `NoAction` | `false` | `true` | `NoAction` |
+
+要区分这两种情况，可以检查 `hit` 或 `miss`。见 [表调用的结果](../docs/08-匹配动作表.md#89-表调用的结果)。
 
 ## A.7 运行时检查 `verify`
 
