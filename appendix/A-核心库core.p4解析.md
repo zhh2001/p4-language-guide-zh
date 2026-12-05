@@ -225,19 +225,22 @@ p4test --std p4-16 --validate align-check.p4
 
 ## A.9 核对本机使用的源文件
 
-规范附录中的接口摘录与编译器随附文件可能在注释、include guard、注解等方面不同。例如，本机文件给 `NoAction` 加了 `@noWarn("unused")`，并包含上述 `verify` 声明。阅读时应固定版本，同时检查实际编译所用的文件。
-
-在仓库根目录运行：
+在仓库根目录检查 Hello P4。
 
 ```bash
-p4test --version
 p4test --std p4-16 -M examples/01-hello/hello.p4
-p4test --std p4-16 examples/01-hello/hello.p4
+p4test --std p4-16 --validate examples/01-hello/hello.p4
 ```
 
-`-M` 输出预处理依赖，列出这个程序实际找到的 `core.p4` 与架构文件。本机核心库位于 `/usr/local/share/p4c/p4include/core.p4`，实际目录取决于安装方式。最后一条命令执行语言与类型检查。
+`-M` 输出供 `make` 使用的依赖规则。打开 `hello.o:` 后列出的 `core.p4` 和 `v1model.p4`，即可查看本次预处理找到的文件。实测缺少头文件时，`p4test -M` 会把预处理错误写到标准错误，退出码仍可能为 0。用 `--validate` 确认程序是否通过前端检查。
 
-完整源码可从依赖输出的路径或本附录开头链接的固定版本查阅。通过 `-I` 等配置调整包含路径后，再用 `-M` 核对实际使用的文件。
+对于尖括号包含，`-I` 指定的目录按命令行顺序查找，其后是 `P4C_16_INCLUDE_PATH` 指定的目录和编译器的默认目录。把下面的 `/path/to/p4include` 换成要核对的头文件目录，再查看依赖中两份文件的路径。见 [p4c 的包含路径处理](https://github.com/p4lang/p4c/blob/8b6de3c579e717ee278c38041b868e9ef2345f5f/frontends/common/parser_options.cpp#L395-L421)。
+
+```bash
+p4test --std p4-16 -I /path/to/p4include -M examples/01-hello/hello.p4
+```
+
+核对某条构建命令时，用构建所用的编译器执行 `-M`，保留原来的包含路径和预处理宏。实测 `p4c-bm2-ss` 和 `p4c-bm2-psa` 都会列出依赖并返回 1。
 
 ## A.10 接口核对要点
 
