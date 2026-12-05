@@ -257,8 +257,8 @@ p4test --std p4-16 -I /path/to/p4include -M examples/01-hello/hello.p4
 
 ## A.11 相关章节
 
-- `packet_in`、`extract`、`verify` → [第 6 章 · Parser](../docs/06-Parser解析器.md)
-- `packet_out`、`emit` → [第 9 章 · Deparser](../docs/09-Deparser反解析器.md)
-- `match_kind`、默认动作 → [第 8 章 · 匹配动作表](../docs/08-匹配动作表.md)
-- `static_assert` → [第 13 章 · 注解与高级特性](../docs/13-注解与高级特性.md)
-- 架构提供的接口与目标限制 → [第 10 章 · 架构与包](../docs/10-架构与包.md)
+- 用 `extract` 读取报头，用 `verify` 检查 IPv4 字段，并在 Ingress 处理解析错误。见 [Ethernet、单层 VLAN 与 IPv4 选项解析](../docs/06-Parser解析器.md#614-完整示例ethernet单层-vlan-与-ipv4-选项)。
+- 对照多字段查表、重叠表项的优先级和未命中时的默认动作。见 [可配置的 Ethernet 分类转发](../docs/08-匹配动作表.md#811-完整示例可配置的-ethernet-分类转发)。
+- 通过报头有效位和 `emit` 控制 VLAN 标签的输出。见 [增加或移除最外层 VLAN](../docs/09-Deparser反解析器.md#96-完整示例增加或移除最外层-vlan)。
+- 迁移程序时，核对可编程块、元数据和 extern 接口。见 [区分架构要求与目标限制](../docs/10-架构与包.md#107-区分架构要求与目标限制)。
+- 在编译期检查配置范围和报头位宽。见 [`static_assert` 用法](../docs/13-注解与高级特性.md#133-static_assert检查编译期条件)。
