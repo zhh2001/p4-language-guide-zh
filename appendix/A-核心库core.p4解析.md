@@ -199,9 +199,9 @@ extern bool static_assert(bool check, string message);
 extern bool static_assert(bool check);
 ```
 
-两个重载的参数均无方向修饰符，条件和消息必须在编译期已知。条件为真时返回 `true`，为假时编译失败，带消息的重载还会报告相应文字。
+`static_assert` 在编译期求值。`check` 和 `message` 都是无方向参数，实参必须在编译期已知。条件为真时返回 `true`，为假时编译失败。两参数形式报告指定消息，单参数形式使用编译器的默认诊断。
 
-将下面的顶层断言保存为 `align-check.p4`。
+下面检查 `SKIP_BITS` 是否为 8 的倍数。在程序顶层，将调用写在常量的初始化式中。将代码保存为 `align-check.p4`。
 
 ```p4
 #include <core.p4>
@@ -211,9 +211,17 @@ const bool SKIP_ALIGNED = static_assert(
     SKIP_BITS % 8 == 0, "SKIP_BITS must be byte-aligned");
 ```
 
-用 `p4test --std p4-16 --validate align-check.p4` 检查。这里用 `int` 常量做编译期取余，检查 `SKIP_BITS` 是否为 8 的倍数。将它改为 7 后，会报告 `SKIP_BITS must be byte-aligned`。
+用 `p4test` 执行前端检查。
 
-运行时的报文内容检查使用 Parser 的 `verify` 或控制块逻辑。更完整的配置与布局检查见 [13.3 节](../docs/13-注解与高级特性.md#133-static_assert检查编译期条件)。
+```bash
+p4test --std p4-16 --validate align-check.p4
+```
+
+`SKIP_BITS` 为 8 时通过。改为 7 后，同一命令报告 `SKIP_BITS must be byte-aligned`。改用单参数形式 `static_assert(SKIP_BITS % 8 == 0)` 时，条件失败会报告 `static_assert failed`。
+
+若将本例的 `SKIP_ALIGNED` 作为第二个断言的条件，p4c 会报告 `Could not evaluate static_assert to a constant`。需要复用对齐条件时，可先将 `SKIP_BITS % 8 == 0` 保存为布尔常量，再用该常量作断言条件。
+
+检查运行时的报文字段值时，Parser 可用 `verify`，Control 可用 `if`。用 `static_assert` 检查配置和报头位宽的示例见 [13.3 节](../docs/13-注解与高级特性.md#133-static_assert检查编译期条件)。
 
 ## A.9 核对本机使用的源文件
 
