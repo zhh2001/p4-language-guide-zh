@@ -51,7 +51,9 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 
 `VERIFY` 收到目标无法加载的配置时应返回 `INVALID_ARGUMENT`。BMv2 收到无法解析的 JSON 时实测返回 `OK`。缺少待提交的配置时，P4Runtime 将 `COMMIT` 的返回状态定义为 `NOT_FOUND`，BMv2 实测返回 `UNKNOWN`。携带 `config` 的 `COMMIT` 实测会忽略该字段并提交先前保存的配置，接口定义的返回是 `INVALID_ARGUMENT`。
 
-本章用 `VERIFY_AND_COMMIT` 安装流水线。在 BMv2 上，重装会清空普通表项并恢复 P4 程序定义的默认动作。实测表和动作接口保持一致时，`RECONCILE_AND_COMMIT` 保留了 L2 单播表项。新 P4Info 缺少原有表项所用的表 ID 时，接口定义的返回是 `INVALID_ARGUMENT`，BMv2 实测返回 `UNKNOWN`。此时查询得到新配置，报文仍按旧表项转发。
+本章用 `VERIFY_AND_COMMIT` 安装流水线。在 BMv2 上，重装会清空普通表项并恢复 P4 程序定义的默认动作。以本章的 L2 单播示例做切换测试时，两份配置的表和动作接口一致，`RECONCILE_AND_COMMIT` 保留了普通表项。新 P4Info 缺少原有表项所用的表 ID 时，接口定义的返回是 `INVALID_ARGUMENT`，BMv2 实测返回 `UNKNOWN`。此时查询得到新配置，报文仍按旧表项转发。
+
+给 L2 单播示例加入索引型计数器后，切换前后的 P4Info 一致，`RECONCILE_AND_COMMIT` 仍返回 `UNKNOWN`。PI 用 `INSERT` 重放计数器值，计数器写入路径拒绝了该操作。失败后，`GetForwardingPipelineConfig` 返回新配置和 cookie，`Read` 读到的计数从非零变为 0，报文仍走旧流水线。[PI 的重放代码](https://github.com/p4lang/PI/blob/5689c91a8a7423781267b27d8b166c49a53904ff/proto/frontend/src/device_mgr.cpp#L544-L575)
 
 实测在 `VERIFY_AND_COMMIT` 和成功的 `RECONCILE_AND_COMMIT` 之后，原多播组仍能复制报文，Thrift CLI 的 `mc_dump` 也能查到该组。此时通过 P4Runtime 读取该组会返回 `NOT_FOUND`。
 
