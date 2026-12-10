@@ -53,7 +53,7 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 
 本章用 `VERIFY_AND_COMMIT` 安装流水线。在 BMv2 上，重装会清空普通表项并恢复 P4 程序定义的默认动作。以本章的 L2 单播示例做切换测试时，两份配置的表和动作接口一致，`RECONCILE_AND_COMMIT` 保留了普通表项。新 P4Info 缺少原有表项所用的表 ID 时，接口定义的返回是 `INVALID_ARGUMENT`，BMv2 实测返回 `UNKNOWN`。此时查询得到新配置，报文仍按旧表项转发。
 
-给 L2 单播示例加入索引型计数器后，切换前后的 P4Info 一致，`RECONCILE_AND_COMMIT` 仍返回 `UNKNOWN`。PI 用 `INSERT` 重放计数器值，计数器写入路径拒绝了该操作。失败后，`GetForwardingPipelineConfig` 返回新配置和 cookie，`Read` 读到的计数从非零变为 0，报文仍走旧流水线。[PI 的重放代码](https://github.com/p4lang/PI/blob/5689c91a8a7423781267b27d8b166c49a53904ff/proto/frontend/src/device_mgr.cpp#L544-L575)
+使用 [第 1.3.1 节](./01-环境搭建.md#131-ubuntu-2404-安装-p4-工具链)的 Ubuntu 软件包（BMv2 1.15.8 / PI 0.1.6）测试带索引型计数器的 L2 单播示例，P4Info 一致时，`RECONCILE_AND_COMMIT` 仍返回 `UNKNOWN`。此时查询返回新配置，计数读回为 0，报文仍走旧流水线。换用 BMv2 1.15.9 / PI 0.1.7 复测，切换保留了表项和计数值。[PI #692](https://github.com/p4lang/PI/pull/692)
 
 实测在 `VERIFY_AND_COMMIT` 和成功的 `RECONCILE_AND_COMMIT` 之后，原多播组仍能复制报文，Thrift CLI 的 `mc_dump` 也能查到该组。此时通过 P4Runtime 读取该组会返回 `NOT_FOUND`。
 
