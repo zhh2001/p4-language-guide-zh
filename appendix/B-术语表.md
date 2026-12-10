@@ -60,6 +60,8 @@
 | `DigestListAck`      | 摘要确认     | 控制器经同一条流返回的确认消息，以 `digest_id` 和 `list_id` 指定收到的摘要列表                      |
 | Direct counter       | 直接计数器   | 绑定到表，每个普通表项各有一个计数单元。V1Model 命中表项时自动计数，Thrift CLI 用表项句柄访问       |
 | `DirectCounterEntry` | 直接计数单元 | P4Runtime 的读写消息，用 `table_entry` 指定关联表项。读取时也可请求 `TableEntry` 的 `counter_data`  |
+| Direct meter         | 直接计量器   | 通过表的 `meters` 属性绑定，每个普通表项有独立的计量状态。Thrift CLI 用表项句柄配置                 |
+| `DirectMeterEntry`   | 直接计量单元 | P4Runtime 的读写消息，用 `table_entry` 指定关联表项。读取时也可请求 `TableEntry` 的 `meter_config`  |
 | Direction            | 参数方向     | 参数的复制与读写约定，`in` 传入、`out` 传出、`inout` 双向传递，无方向参数按声明种类处理             |
 | Drop                 | 丢弃         | 使报文不再沿相应正常输出路径转发。生效时机和对副本的影响由架构规定                                  |
 
@@ -114,6 +116,7 @@
 | IHL (Internet Header Length)       | IPv4 报头长度   | 以 32 位字为单位，合法值为 5\~15，即 20\~60 字节。见 [RFC 791 §3.1](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1) |
 | Implicit cast                      | 隐式类型转换    | 不显式写出转换表达式的类型转换，只在语言允许的情形发生                                                                      |
 | Indexed counter (indirect counter) | 索引型计数器    | 由一组按索引访问的计数单元组成。V1Model 用 `count(index)` 更新指定单元，Thrift CLI 用数组索引访问                           |
+| Indexed meter (indirect meter)     | 索引型计量器    | 由一组按索引访问的计量单元组成。V1Model 用 `execute_meter(index, color)` 更新单元并写出颜色，Thrift CLI 用数组索引配置      |
 | Ingress                            | 入方向/入向处理 | 面向输入侧的处理阶段，其接口和进入路径由架构规定                                                                            |
 | Instantiation                      | 实例化          | 在编译期建立 Parser、Control、Package 或可实例化的 extern 的实例，并绑定构造参数                                            |
 | INT                                | 带内网络遥测    | In-band Network Telemetry，由数据平面采集并报告网络状态。报文携带与报告方式有不同模式                                       |
@@ -133,20 +136,22 @@
 
 ## M
 
-| 英文                      | 中文         | 说明                                                                                                                   |
-| ------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Main package              | 顶层包实例   | 完整目标程序中名为 `main` 的包实例，如 `V1Switch(...) main;`                                                           |
-| Mask                      | 掩码         | 三元匹配中，掩码为 `1` 的位按表项值比较，为 `0` 的位通配                                                               |
-| `MasterArbitrationUpdate` | 仲裁更新消息 | 控制器提交设备、角色和选举 ID，服务端用同名消息的 `status` 通知仲裁结果                                                |
-| Match-Action              | 匹配-动作    | 根据匹配键选择表项，再执行对应动作的处理方式                                                                           |
-| Match field ID            | 匹配字段 ID  | 在所属表内标识匹配字段。P4Info 的 `match_fields` 给出 ID，P4Runtime 表项以 `field_id` 引用                             |
-| Match key                 | 匹配键       | 每次查表时根据报头、元数据等表达式计算得到的值或值的组合                                                               |
-| Match kind                | 匹配种类     | 键字段的匹配方式，例如 `exact` 或 `lpm`。基础种类和架构扩展见[附录 A.3](A-核心库core.p4解析.md#a3-匹配种类-match_kind) |
-| Metadata                  | 元数据       | 处理当前报文时使用的辅助信息，包括程序定义与架构提供的字段                                                             |
-| Meter                     | 计量器       | 根据速率与突发参数给出颜色等计量结果，程序据此选择标记、转发或丢弃等策略                                               |
-| Mirror                    | 镜像         | 将报文副本送往监测端口或处理器等目的地，常通过克隆和镜像会话实现                                                       |
-| Miss                      | 未命中       | 查表没有找到匹配的普通表项。默认动作仍会执行                                                                           |
-| Multicast group           | 多播组       | 定义复制目的及相关属性，由控制平面配置报文复制机制，例如 PSA 的 PRE                                                    |
+| 英文                      | 中文           | 说明                                                                                                                                                                                                                           |
+| ------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Main package              | 顶层包实例     | 完整目标程序中名为 `main` 的包实例，如 `V1Switch(...) main;`                                                                                                                                                                   |
+| Mask                      | 掩码           | 三元匹配中，掩码为 `1` 的位按表项值比较，为 `0` 的位通配                                                                                                                                                                       |
+| `MasterArbitrationUpdate` | 仲裁更新消息   | 控制器提交设备、角色和选举 ID，服务端用同名消息的 `status` 通知仲裁结果                                                                                                                                                        |
+| Match-Action              | 匹配-动作      | 根据匹配键选择表项，再执行对应动作的处理方式                                                                                                                                                                                   |
+| Match field ID            | 匹配字段 ID    | 在所属表内标识匹配字段。P4Info 的 `match_fields` 给出 ID，P4Runtime 表项以 `field_id` 引用                                                                                                                                     |
+| Match key                 | 匹配键         | 每次查表时根据报头、元数据等表达式计算得到的值或值的组合                                                                                                                                                                       |
+| Match kind                | 匹配种类       | 键字段的匹配方式，例如 `exact` 或 `lpm`。基础种类和架构扩展见[附录 A.3](A-核心库core.p4解析.md#a3-匹配种类-match_kind)                                                                                                         |
+| Metadata                  | 元数据         | 处理当前报文时使用的辅助信息，包括程序定义与架构提供的字段                                                                                                                                                                     |
+| Meter                     | 计量器         | 根据速率和突发容量判定报文颜色，程序据此决定标记、转发或丢弃                                                                                                                                                                   |
+| `MeterConfig`             | 计量配置       | P4Runtime 的计量配置消息。双速率配置用 `cir`、`pir` 指定按秒计的承诺/峰值速率，用 `cburst`、`pburst` 指定按报文数或字节数计的突发容量。Thrift CLI 的速率按微秒计。见[速率与单位](../docs/12-外部对象Extern.md#1252-速率与单位) |
+| `MeterEntry`              | 索引型计量单元 | P4Runtime 的读写消息，用 `meter_id` 选定计量器，用 `index` 选定单元。读取时省略 `index` 可查整个数组，写入配置时用 `MODIFY`                                                                                                    |
+| Mirror                    | 镜像           | 将报文副本送往监测端口或处理器等目的地，常通过克隆和镜像会话实现                                                                                                                                                               |
+| Miss                      | 未命中         | 查表没有找到匹配的普通表项。默认动作仍会执行                                                                                                                                                                                   |
+| Multicast group           | 多播组         | 定义复制目的及相关属性，由控制平面配置报文复制机制，例如 PSA 的 PRE                                                                                                                                                            |
 
 ## N
 
