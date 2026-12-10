@@ -138,11 +138,13 @@ BMv2/PI 对两种可选模式都在执行更新前返回 `UNIMPLEMENTED`。实�
 
 P4Runtime 服务端应尝试处理 `Read` 批次中的各项查询。任一查询失败时，响应流以 `UNKNOWN` 结束，并附上逐项状态。
 
-BMv2/PI 实测在首个错误处停止，先返回此前读到的实体，再以该错误的状态结束。例如，依次查询表项、寄存器和计数器时，收到了表项，随后流以 `UNIMPLEMENTED` 结束。`google.rpc.Status.details` 中没有逐项结果。
+使用 [第 1.3.1 节](./01-环境搭建.md#131-ubuntu-2404-安装-p4-工具链)的 Ubuntu 软件包（BMv2 1.15.8 / PI 0.1.6）时，读 `RegisterEntry` 返回 `UNIMPLEMENTED`，写入返回 `UNKNOWN`，逐项状态为 `UNIMPLEMENTED`。这套环境可通过 Thrift CLI 读写寄存器。[寄存器读写命令](./12-外部对象Extern.md#1261-元素类型与读写)
 
-`ValueSetEntry` 的 `MODIFY` 整体替换集合成员，P4Info 的 `size` 给出容量上限。
+BMv2 1.15.9 / PI 0.1.7 支持 `RegisterEntry`。用 P4Info 的寄存器 ID 和 `index` 选择单元，`data` 按 P4Info 的 `type_spec` 编码。省略 `index` 可读整个数组，或用 `MODIFY` 给所有单元写入同一个值。实测同一个 `Read` 请求可读回表项、寄存器和计数器。[PI #692](https://github.com/p4lang/PI/pull/692)
 
-BMv2/PI 对 `RegisterEntry` 和 `ValueSetEntry` 的读取返回 `UNIMPLEMENTED`。修改这两类实体时，RPC 外层为 `UNKNOWN`，更新详情中的状态为 `UNIMPLEMENTED`。寄存器与值集合实验使用 Thrift CLI 配置。[寄存器读写](./12-外部对象Extern.md#1261-元素类型与读写) [值集合配置](./13-注解与高级特性.md#1372-thrift-cli-配置与验证) [批量错误详情](#159-错误处理与常见陷阱)
+`ValueSetEntry` 的 `MODIFY` 整体替换集合成员，P4Info 的 `size` 给出容量上限。上述两套环境读取它都返回 `UNIMPLEMENTED`，修改时 RPC 外层为 `UNKNOWN`，逐项状态为 `UNIMPLEMENTED`。本教程用 Thrift CLI 配置值集合。[值集合配置](./13-注解与高级特性.md#1372-thrift-cli-配置与验证)
+
+在上述两套环境中，依次查询表项、值集合和计数器时，服务端先返回表项，随后在值集合查询处以 `UNIMPLEMENTED` 结束响应流。`google.rpc.Status.details` 中没有逐项结果。
 
 ## 15.4 Python 客户端环境
 
@@ -695,7 +697,7 @@ Python 客户端从 `grpc.RpcError.code()` 读取 RPC 状态码，从 `details()
 
 - 整个请求在执行前被拒绝时，看 RPC 状态。BMv2/PI 在流水线尚未安装时对 `Read` 和 `Write` 返回 `FAILED_PRECONDITION`。拒绝两种可选的 `Write` 原子性模式时，RPC 状态为 `UNIMPLEMENTED`，返回的 `google.rpc.Status.details` 为空。
 - `Write` 批内有更新失败时，RPC 状态为 `UNKNOWN`。按请求顺序解包 `details` 中的 `p4.v1.Error`，成功的项也有位置，对应 `canonical_code = OK`。实测按新表项、重复表项、新表项的顺序执行三个 `INSERT`，逐项状态为 `OK`、`ALREADY_EXISTS`、`OK`，两条新表项均生效。[第 15.5.2 节的 `write` 函数](#1552-完整控制脚本)
-- `Read` 的异常可能在迭代响应时出现，`try` 要覆盖整个遍历过程。BMv2/PI 实测依次读表项、寄存器和计数器时，先返回表项，随后迭代抛出 `UNIMPLEMENTED`，状态详情中没有逐项结果。表项是已收到的部分结果，计数器可以单独再次读取。见 [15.3 节](#153-rpc-与批量操作)。
+- `Read` 的异常可能在迭代响应时出现，`try` 要覆盖整个遍历过程。在 [15.3 节的值集合批读用例](#153-rpc-与批量操作)中，客户端先收到表项，继续迭代时遇到 `UNIMPLEMENTED`。计数器可以单独再次读取。
 
 | 现象                                         | 检查重点                                                                                    |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- |

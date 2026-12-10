@@ -254,7 +254,7 @@ BMv2 在每个动作执行期间锁住所访问的整个寄存器数组。上例
 
 Thrift 寄存器接口使用有符号 64 位整数。读取 `bit<64>` 或更宽的元素时，大于 2⁶³ − 1 的值会被读成这个上限。需要通过 Thrift 完整读回无符号元素时，位宽可选 63 位及以下。[BMv2 的 Thrift 寄存器读取](https://github.com/p4lang/behavioral-model/blob/1.15.8/src/bm_runtime/Standard_server.cpp#L973-L984)
 
-BMv2 的寄存器可通过 Thrift CLI 访问。P4Runtime 的 `RegisterEntry` 读写在该目标上返回未实现，见 [15.3 节](./15-P4Runtime控制平面.md#153-rpc-与批量操作)。
+按本教程安装 Ubuntu 软件包时，用上面的 Thrift 命令读写寄存器。P4Runtime 的 `RegisterEntry` 支持情况及读写方式见 [15.3 节](./15-P4Runtime控制平面.md#153-rpc-与批量操作)。
 
 ## 12.7 `hash`
 
