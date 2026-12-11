@@ -106,6 +106,7 @@
 | Hash | 哈希 | 将数据映射为哈希值，常用于分桶或成员选择。不同输入可能产生相同结果 |
 | Header | 报头 | P4 的 `header` 类型描述字段布局，并具有独立的有效位 |
 | Header stack | 报头栈 | 同一报头或报头联合体类型的固定容量有序集合，如 `H[N]`，Parser 的顺序提取位置由概念索引 `nextIndex` 跟踪 |
+| `HeaderTooShort` | 报头容量不足 | 可变宽度 `extract` 的长度参数超过 `varbit` 字段的声明上限。见[第 6.6.2 节](../docs/06-Parser解析器.md#662-可变宽度-extracthdr-bits) |
 | Header union | 报头联合体 | 用 `header_union` 定义的报头集合，其中最多只有一个成员有效 |
 | Hit | 命中 | 查表找到匹配的普通表项，表应用结果的 `hit` 为 `true` |
 | Hop Limit | 跳数限制 | IPv6 的 8 位跳数限制字段，每个转发节点将其减 1。字段定义见 [RFC 8200 §3](https://www.rfc-editor.org/rfc/rfc8200.html#section-3) |
@@ -184,6 +185,7 @@
 | PacketIn (packet-in) | 上送报文消息 | 服务端经 `StreamChannel` 将报文发给控制器。报文字节在 `payload` 中，`metadata` 可包含入端口等 P4Info 描述的字段 |
 | `packet_out` | 输出报文对象 | 核心库的输出 extern，通过 `emit` 向输出报文追加有效报头 |
 | PacketOut (packet-out) | 下发报文消息 | 控制器经 `StreamChannel` 将报文发给服务端。报文字节在 `payload` 中，`metadata` 可包含出端口等 P4Info 描述的字段 |
+| `PacketTooShort` | 输入报文过短 | 从当前解析游标开始，剩余数据不足以完成 `extract`、`lookahead` 或 `advance`。见[第 6.7 节](../docs/06-Parser解析器.md#67-verify-与解析错误) |
 | Parser | 解析器 | 由状态和转移组成的报文解析逻辑，用于提取字段并建立后续处理所需的信息 |
 | Parser cursor | 解析游标 | Parser 下一次读取报文时使用的位偏移，以输入报文的第一位为第 0 位 |
 | `parser_error` | 解析错误字段 | 架构传给控制块的 `error` 类型元数据。在 BMv2 上，V1Model 的 Ingress 和 Egress 都读取入口 Parser 的结果，PSA 各自读取本侧的结果 |
