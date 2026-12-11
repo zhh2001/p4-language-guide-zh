@@ -251,17 +251,18 @@
 
 ## V
 
-| 英文         | 中文                      | 说明                                                                                                                                    |
-| ------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| V1Model      | V1Model 架构              | 沿用 P4₁₄ 交换机处理模型的 P4₁₆ 架构，是 BMv2 `simple_switch` 使用的接口                                                                |
-| Validity bit | 有效位                    | 报头的隐藏有效性状态，决定报头是否可作为有效数据使用。该位本身不写入线路报文                                                            |
-| Value set    | 值集合                    | Parser `select` 可引用、由控制平面管理的匹配集合，使用 `value_set<T>` 声明                                                              |
-| Varbit       | 变长位串                  | `varbit<W>` 的 W 表示最大位数，变长 `extract` 设置数据及实际长度，同类型赋值会复制这两者                                                |
-| VC / CC      | 校验和验证块/校验和更新块 | 本教程对 V1Model 的 `VerifyChecksum` / `ComputeChecksum` 两个控制块的简称                                                               |
-| `verify`     | 解析检查                  | 只能在 Parser 中调用。条件为假时记录指定错误并转入 `reject`。见[附录 A.7](A-核心库core.p4解析.md#a7-运行时检查-verify)                  |
-| VLAN         | 虚拟局域网                | Virtual LAN，用于在二层网络中划分逻辑广播域。常通过 802.1Q 标签标识                                                                     |
-| VSS          | 极简交换机架构            | Very Simple Switch，P4₁₆ 规范用于讲解架构接口与程序装配的示例，见本仓库的 [VSS 示例](../examples/vss/README.md)                         |
-| VXLAN        | 虚拟可扩展局域网          | Virtual eXtensible LAN，在 UDP/IP 网络上封装以太网帧，通过 VNI 区分虚拟网络。见 [RFC 7348](https://www.rfc-editor.org/rfc/rfc7348.html) |
+| 英文            | 中文                      | 说明                                                                                                                                                                                         |
+| --------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V1Model         | V1Model 架构              | 沿用 P4₁₄ 交换机处理模型的 P4₁₆ 架构，是 BMv2 `simple_switch` 使用的接口                                                                                                                     |
+| Validity bit    | 有效位                    | 报头的隐藏有效性状态，决定报头是否可作为有效数据使用。该位本身不写入线路报文                                                                                                                 |
+| Value set       | 值集合                    | 在 Parser 中用 `value_set<T>(size)` 声明，可作为 `select` 分支的匹配条件。控制平面在运行时更新成员。见[第 13.7 节](../docs/13-注解与高级特性.md#137-value_set由控制平面更新-parser-匹配集合) |
+| `ValueSetEntry` | 值集合条目                | P4Runtime 的读写消息，用 `value_set_id` 指定集合。`MODIFY` 用 `members` 整体替换成员，空列表清空集合。见[批量操作](../docs/15-P4Runtime控制平面.md#153-rpc-与批量操作)                       |
+| Varbit          | 变长位串                  | `varbit<W>` 的 W 表示最大位数，变长 `extract` 设置数据及实际长度，同类型赋值会复制这两者                                                                                                     |
+| VC / CC         | 校验和验证块/校验和更新块 | 本教程对 V1Model 的 `VerifyChecksum` / `ComputeChecksum` 两个控制块的简称                                                                                                                    |
+| `verify`        | 解析检查                  | 只能在 Parser 中调用。条件为假时记录指定错误并转入 `reject`。见[附录 A.7](A-核心库core.p4解析.md#a7-运行时检查-verify)                                                                       |
+| VLAN            | 虚拟局域网                | Virtual LAN，用于在二层网络中划分逻辑广播域。常通过 802.1Q 标签标识                                                                                                                          |
+| VSS             | 极简交换机架构            | Very Simple Switch，P4₁₆ 规范用于讲解架构接口与程序装配的示例，见本仓库的 [VSS 示例](../examples/vss/README.md)                                                                              |
+| VXLAN           | 虚拟可扩展局域网          | Virtual eXtensible LAN，在 UDP/IP 网络上封装以太网帧，通过 VNI 区分虚拟网络。见 [RFC 7348](https://www.rfc-editor.org/rfc/rfc7348.html)                                                      |
 
 ## W
 
