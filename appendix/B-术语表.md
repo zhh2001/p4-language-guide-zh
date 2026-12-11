@@ -78,6 +78,7 @@
 | `enum` | 枚举 | 声明一组命名成员。普通枚举列出成员名，可序列化枚举还指定成员编码。见[第 5.7 节](../docs/05-类型系统.md#57-enum-枚举) |
 | `error` | 错误类型 | P4 的内置类型。成员用 `error.PacketTooShort` 这样的形式引用，程序可用顶层 `error { ... }` 增加成员 |
 | Exact match | 精确匹配 | `exact` 要求键值等于表项指定的值。P4Runtime 下发普通表项时须填写该字段 |
+| Explicit cast | 显式类型转换 | 写成 `(目标类型)表达式`。若 `x` 为 `bit<8>`、`y` 为 `bit<16>`，可写 `(bit<16>)x + y` 统一位宽。见[第 4.15 节](../docs/04-语法基础.md#415-显式与隐式类型转换) |
 | `extern` | 外部对象/外部函数 | 声明外部对象类型或函数的接口，具体实现由编译器和目标提供 |
 | `extract` | 提取 | `packet_in` 的方法，从当前游标读取报头。成功后将报头置为有效，并按实际读取的位数推进游标。变长形式的第二个参数是 `varbit` 字段的位数 |
 
@@ -114,7 +115,7 @@
 | 英文 | 中文 | 说明 |
 | --- | --- | --- |
 | IHL (Internet Header Length) | IPv4 报头长度 | 以 32 位字为单位，合法值为 5\~15，即 20\~60 字节。见 [RFC 791 §3.1](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1) |
-| Implicit cast | 隐式类型转换 | 不显式写出转换表达式的类型转换，只在语言允许的情形发生 |
+| Implicit cast | 隐式类型转换 | 编译器按上下文自动补上的类型转换。若 `x` 为 `bit<8>`，`x + 1` 中的 `int` 常量 `1` 会转为 `bit<8>`。见[第 4.15 节](../docs/04-语法基础.md#415-显式与隐式类型转换) |
 | Indexed counter (indirect counter) | 索引型计数器 | 由一组按索引访问的计数单元组成。V1Model 用 `count(index)` 更新指定单元，Thrift CLI 用数组索引访问 |
 | Indexed meter (indirect meter) | 索引型计量器 | 由一组按索引访问的计量单元组成。V1Model 用 `execute_meter(index, color)` 更新单元并写出颜色，Thrift CLI 用数组索引配置 |
 | Ingress | 入方向/入向处理 | 面向输入侧的处理阶段，其接口和进入路径由架构规定 |
