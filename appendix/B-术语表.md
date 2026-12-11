@@ -75,7 +75,7 @@
 | `emit` | 输出/写出 | `packet_out` 的方法，按调用顺序将有效报头追加到输出报文 |
 | `Entity` | 实体 | P4Runtime 读写使用的消息。每条消息承载一种实体，如 `TableEntry` 或 `CounterEntry` |
 | Entry (table entry) | 普通表项 | 将匹配条件与处理方式绑定的记录。直接表项指定动作及所需的动作数据，间接表项可引用动作成员或成员组 |
-| `enum` | 枚举 | 由命名成员组成的类型，P4₁₆ 还支持以 `bit<W>` 为底层类型的可序列化枚举 |
+| `enum` | 枚举 | 声明一组命名成员。普通枚举列出成员名，可序列化枚举还指定成员编码。见[第 5.7 节](../docs/05-类型系统.md#57-enum-枚举) |
 | `error` | 错误类型 | P4 的内置类型。成员用 `error.PacketTooShort` 这样的形式引用，程序可用顶层 `error { ... }` 增加成员 |
 | Exact match | 精确匹配 | `exact` 要求键值等于表项指定的值。P4Runtime 下发普通表项时须填写该字段 |
 | `extern` | 外部对象/外部函数 | 声明外部对象类型或函数的接口，具体实现由编译器和目标提供 |
@@ -219,6 +219,7 @@
 | --- | --- | --- |
 | SDN | 软件定义网络 | Software-Defined Networking，强调控制与转发职责分离，通过可编程接口管理网络行为 |
 | `select` | 选择表达式 | Parser 根据表达式的值选择后继状态，可使用精确值、掩码、范围或值集合等分支标签 |
+| Serializable enum | 可序列化枚举 | 以 `bit<W>` 或 `int<W>` 为底层类型，可用作报头字段，也可保存未命名编码。枚举值可隐式转为底层类型，反向需要显式转换。见[第 5.14 节](../docs/05-类型系统.md#514-可序列化枚举与未命名编码) |
 | `SetForwardingPipelineConfig` | 设置流水线配置 | P4Runtime 设置流水线配置的 RPC，按 `action` 验证、保存或安装配置。见[配置动作](../docs/15-P4Runtime控制平面.md#1522-forwardingpipelineconfig) |
 | `setValid` / `setInvalid` | 设为有效/设为无效 | 分别将报头有效位设为 `true` 或 `false`，报头字段的赋值另行完成 |
 | `simple_switch` | BMv2 的 V1Model 目标 | 加载对应的 BMv2 JSON，以软件执行 V1Model 报文处理流程 |
