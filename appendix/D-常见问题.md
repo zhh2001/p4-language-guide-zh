@@ -389,7 +389,7 @@ CLI 中交换两个同位宽的匹配值，可能被正常接受，却写成另�
 
 提交问题前，尽量保留一个最小程序和一组可重复的输入。说明预期结果、实际结果、工具版本、编译与启动命令，以及实际下发的表项。涉及报文路径时附端口映射、相关日志和 PCAP。
 
-本教程的问题可提交到[本仓库 Issues](https://github.com/zhh2001/p4-language-guide-zh/issues)。一般使用问题可先搜索 [P4 Forum](https://forum.p4.org/)，工具缺陷按对应项目的贡献指引报告。更多入口见[附录 C](C-学习资源.md#c10-如何提问与报告问题)。
+本教程的问题可提交到[本仓库 Issues](https://github.com/zhh2001/p4-language-guide-zh/issues)。一般使用问题可先搜索 [P4 Forum](https://forum.p4.org/)，工具缺陷按对应项目的贡献指引报告。更多入口见[附录 C](C-学习资源.md#c8-如何提问与报告问题)。
 
 ## D.7 本地复核记录
 
