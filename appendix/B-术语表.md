@@ -250,6 +250,7 @@
 
 | 英文 | 中文 | 说明 |
 | --- | --- | --- |
+| Underlying type | 底层类型 | 声明可序列化枚举或 `type` 新类型时写在名称前的类型，如 `enum bit<16> EtherType { ... }` 中的 `bit<16>` 和 `type bit<32> NodeId;` 中的 `bit<32>`。转换规则见[枚举](../docs/05-类型系统.md#57-enum-枚举)和[`typedef` 与 `type`](../docs/05-类型系统.md#519-typedef-与-type) |
 | `Update` | 单项更新 | P4Runtime 的更新消息，对应 `WriteRequest.updates` 中的一项。`type` 指定 `INSERT`、`MODIFY` 或 `DELETE`，`entity` 指定操作对象 |
 
 ## V
