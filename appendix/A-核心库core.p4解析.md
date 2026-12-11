@@ -37,7 +37,7 @@ error {
 
 | 错误 | 含义与边界 |
 | --- | --- |
-| `NoError` | 本次解析未记录错误 |
+| `NoError` | 解析错误状态的初始值，表示本次解析未记录错误 |
 | `PacketTooShort` | 从当前游标开始，剩余数据不足以完成 `extract`、`lookahead` 或 `advance` |
 | `NoMatch` | `select` 的键与所有标签均不匹配 |
 | `StackOutOfBounds` | 报头栈解析索引已达到容量时访问 `next`，或解析索引为 0 时访问 `last` |
