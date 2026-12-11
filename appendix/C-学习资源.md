@@ -38,6 +38,7 @@ V1Model 的处理块、元数据和 extern 声明可查 [`v1model.p4`](https://g
 
 ### INT 与遥测
 
+- Henghua Zhang 等，[TT-INT: A Time-Threshold-Based Lightweight In-Band Network Telemetry Scheme for P4-Enabled Programmable Networks](https://doi.org/10.1109/TNSM.2026.3688086)，*IEEE Transactions on Network and Service Management*，23，4335~4354，2026。按流的时间阈值和单包条目上限决定各跳是否追加遥测记录，评估附加开销与路径变化检测的取舍。[BMv2 基础实现与测试](https://github.com/zhh2001/TT-INT)
 - Changhoon Kim 等，In-band Network Telemetry via Programmable Dataplanes，*SIGCOMM 2015* 产业演示（作者稿）。以软件交换机为原型，展示用 P4 采集队列等内部状态并定位时延问题。
 - Shaofei Tang 等，[Sel-INT: A Runtime-Programmable Selective In-Band Network Telemetry System](https://doi.org/10.1109/TNSM.2019.2953327)，*IEEE Transactions on Network and Service Management*，17(2)，708~721，2020。研究如何在运行时选择遥测采样率和数据类型，原型基于 POF 和扩展的 Open vSwitch。
 
