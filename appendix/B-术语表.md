@@ -223,6 +223,7 @@
 | Serializable enum | 可序列化枚举 | 以 `bit<W>` 或 `int<W>` 为底层类型，可用作报头字段，也可保存未命名编码。枚举值可隐式转为底层类型，反向需要显式转换。见[第 5.14 节](../docs/05-类型系统.md#514-可序列化枚举与未命名编码) |
 | `SetForwardingPipelineConfig` | 设置流水线配置 | P4Runtime 设置流水线配置的 RPC，按 `action` 验证、保存或安装配置。见[配置动作](../docs/15-P4Runtime控制平面.md#1522-forwardingpipelineconfig) |
 | `setValid` / `setInvalid` | 设为有效/设为无效 | 分别将报头有效位设为 `true` 或 `false`，报头字段的赋值另行完成 |
+| Sign extension | 符号扩展 | 有符号定长整数扩宽时，将原符号位复制到每个新增的高位，保持数值。见[第 4.15 节](../docs/04-语法基础.md#415-显式与隐式类型转换) |
 | `simple_switch` | BMv2 的 V1Model 目标 | 加载对应的 BMv2 JSON，以软件执行 V1Model 报文处理流程 |
 | SMAC / DMAC | 源 MAC/目的 MAC | Source MAC / Destination MAC，以太网报头中的源地址与目的地址 |
 | Stage | 流水级 | 流水线中的处理级，表与硬件流水级的对应关系由编译器的资源映射确定 |
