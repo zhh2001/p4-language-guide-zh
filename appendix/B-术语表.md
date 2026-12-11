@@ -185,7 +185,7 @@
 | PacketOut (packet-out) | 下发报文消息 | 控制器经 `StreamChannel` 将报文发给服务端。报文字节在 `payload` 中，`metadata` 可包含出端口等 P4Info 描述的字段 |
 | Parser | 解析器 | 由状态和转移组成的报文解析逻辑，用于提取字段并建立后续处理所需的信息 |
 | Parser cursor | 解析游标 | Parser 下一次读取报文时使用的位偏移，以输入报文的第一位为第 0 位 |
-| `parser_error` | 解析错误字段 | 架构传给控制块的 `error` 类型元数据。在 BMv2 上，V1Model 的 Ingress 和 Egress 都读取入口 Parser 的结果，PSA 各自读取本侧的结果 |
+| `parser_error` | 解析错误字段 | 架构传给控制块的 `error` 类型字段。V1Model 的 Ingress 和 Egress 都从 `standard_metadata_t` 读取入口 Parser 的错误状态。PSA 的 Ingress 和 Egress 分别从各自的输入元数据读取本侧 Parser 的错误状态。见[第 16.3 节](../docs/16-PSA与TNA简介.md#163-v1model-与-psa-对照) |
 | Payload | 负载 | 相对于某层报头而言，位于其后的数据。内层报头也可能属于外层协议的负载 |
 | PCAP | 报文捕获格式 | 用于保存报文字节、捕获长度、时间戳等信息的文件格式 |
 | PHV | 报文头向量 | Packet Header Vector，某些目标流水线中承载报头字段、元数据等信息的资源 |
