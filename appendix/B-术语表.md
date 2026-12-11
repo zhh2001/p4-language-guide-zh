@@ -244,6 +244,7 @@
 | TM (Traffic Manager) | 流量管理器 | 承担缓冲、排队、调度等功能的模块，具体组织方式和可配置接口取决于目标与架构 |
 | TNA | Tofino 原生架构 | Tofino Native Architecture，面向 Tofino 的元数据、可编程块与 extern 接口。公开工具链及部署条件见[第 16 章](../docs/16-PSA与TNA简介.md) |
 | Token bucket | 令牌桶 | 按设定速率补充令牌、按报文或字节消耗令牌的机制，可用于计量或流量整形等功能 |
+| Truncation | 截断 | 整数缩窄位宽时丢弃高位、保留低位，如 `(bit<9>)16w513` 得到 `1`，见[类型转换](../docs/04-语法基础.md#415-显式与隐式类型转换)。报文被截断后，若剩余数据不足以完成 `extract`、`lookahead` 或 `advance`，Parser 报 `error.PacketTooShort`，见[解析错误](../docs/06-Parser解析器.md#67-verify-与解析错误) |
 | TTL (Time to Live) | 生存时间 | IPv4 字段，用于限制报文存活时间，转发时递减。IPv6 对应字段称为 Hop Limit，见 [RFC 791 §3.1](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1) |
 | Tuple | 元组 | 有序、可含不同类型元素的组合，如 `tuple<bit<32>, bool>` |
 | Type alias | 类型别名 | `typedef bit<32> IPv4Addr;` 为 `bit<32>` 起别名 `IPv4Addr`，两个名字表示同一类型。见[第 5.19 节](../docs/05-类型系统.md#519-typedef-与-type) |
