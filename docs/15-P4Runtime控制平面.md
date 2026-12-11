@@ -18,12 +18,12 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 
 按 [15.5.1 节](#1551-编译与启动)编译 L2 程序后，打开 `build/ch15/l2_switch.p4info.txtpb`。这是文本 Protobuf 格式的 P4Info。
 
-| 对象     | 本例                                  | P4Info 中的位置                       |
-| -------- | ------------------------------------- | ------------------------------------- |
-| 表       | `MyIngress.dmac`（别名 `dmac`）       | `tables` 中该表的 `preamble`          |
-| 匹配字段 | `hdr.ethernet.dst`，48 位，`EXACT`    | 该表的 `match_fields`，字段 ID 为 `1` |
-| 动作     | `MyIngress.forward`（别名 `forward`） | `actions` 中该动作的 `preamble`       |
-| 动作参数 | `port`，9 位                          | 该动作的 `params`，参数 ID 为 `1`     |
+| 对象 | 本例 | P4Info 中的位置 |
+| --- | --- | --- |
+| 表 | `MyIngress.dmac`（别名 `dmac`） | `tables` 中该表的 `preamble` |
+| 匹配字段 | `hdr.ethernet.dst`，48 位，`EXACT` | 该表的 `match_fields`，字段 ID 为 `1` |
+| 动作 | `MyIngress.forward`（别名 `forward`） | `actions` 中该动作的 `preamble` |
+| 动作参数 | `port`，9 位 | 该动作的 `params`，参数 ID 为 `1` |
 
 表和动作的 `preamble` 包含 `name`（全名）、`alias`（别名）和 `id`。在 `dmac` 的 `action_refs` 中，可以找到与 `forward` 的 `preamble.id` 相同的 ID。查找匹配字段 ID 时先选定表，查找动作参数 ID 时先选定动作。
 
@@ -37,13 +37,13 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 
 `SetForwardingPipelineConfig` 的五种动作见 [P4Runtime v1.4.1 第 14 节](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html#sec-setforwardingpipelineconfig-rpc)。
 
-| 动作                   | 接口行为                                                    |
-| ---------------------- | ----------------------------------------------------------- |
-| `VERIFY`               | 检查目标能否加载配置，保持当前转发状态                      |
-| `VERIFY_AND_SAVE`      | 验证并保存新配置，后续读写使用新配置，报文继续走旧流水线    |
-| `VERIFY_AND_COMMIT`    | 验证并安装配置，清除原转发状态                              |
-| `COMMIT`               | 切换到待提交的配置，重放保存后收到的写入，请求省略 `config` |
-| `RECONCILE_AND_COMMIT` | 保留转发状态并切换配置，由目标决定是否支持                  |
+| 动作 | 接口行为 |
+| --- | --- |
+| `VERIFY` | 检查目标能否加载配置，保持当前转发状态 |
+| `VERIFY_AND_SAVE` | 验证并保存新配置，后续读写使用新配置，报文继续走旧流水线 |
+| `VERIFY_AND_COMMIT` | 验证并安装配置，清除原转发状态 |
+| `COMMIT` | 切换到待提交的配置，重放保存后收到的写入，请求省略 `config` |
+| `RECONCILE_AND_COMMIT` | 保留转发状态并切换配置，由目标决定是否支持 |
 
 重连时可用 `GetForwardingPipelineConfig` 的 `P4INFO_AND_COOKIE` 查询 P4Info 和 cookie。尚无已知配置时，P4Runtime 的响应省略 `config`。
 
@@ -65,13 +65,13 @@ Extern 的控制方式取决于架构映射和服务端支持。本章用 `Count
 
 写表项时，`match` 按 P4Info 中的 `field_id` 和匹配种类填写。某个字段全通配时，省略该字段对应的整个 `FieldMatch`。同一张表的 `exact` 字段仍需填写。
 
-| 匹配种类   | `FieldMatch` 的填法                                |
-| ---------- | -------------------------------------------------- |
-| `exact`    | 提供匹配值                                         |
-| `lpm`      | 提供值和前缀长度，按字段位宽计算，前缀以外的位清零 |
-| `ternary`  | 提供值和掩码，值在掩码为 0 的位置也清零            |
-| `range`    | 提供闭区间的上下界，下界小于等于上界               |
-| `optional` | 使用 `optional` 分支指定一个精确值                 |
+| 匹配种类 | `FieldMatch` 的填法 |
+| --- | --- |
+| `exact` | 提供匹配值 |
+| `lpm` | 提供值和前缀长度，按字段位宽计算，前缀以外的位清零 |
+| `ternary` | 提供值和掩码，值在掩码为 0 的位置也清零 |
+| `range` | 提供闭区间的上下界，下界小于等于上界 |
+| `optional` | 使用 `optional` 分支指定一个精确值 |
 
 表含 `ternary`、`range` 或 `optional` 键时，即使省略了全通配字段，普通表项也使用正整数 `priority`。数值较大者优先，可能同时命中的表项用不同的优先级。仅含 `exact`/`lpm` 键时，优先级填 0，由最长前缀决定 LPM 的结果。两种接口的优先级方向见 [8.8.1 节](./08-匹配动作表.md#881-控制平面接口的数值方向)。
 
@@ -89,15 +89,15 @@ BMv2/PI 实测把精确匹配值和动作参数中的空串当作 0。两处送�
 
 `StreamChannel` 是双向 gRPC 流。请求和响应各自通过 `oneof` 指明本条消息的类型。
 
-| 字段                        | 发送方 | 内容                                                       |
-| --------------------------- | ------ | ---------------------------------------------------------- |
-| `arbitration`               | 双向   | 客户端提交选举 ID，服务端通知仲裁结果                      |
-| `packet`                    | 双向   | 客户端发送 PacketOut，服务端发送 PacketIn                  |
-| `digest`                    | 服务端 | 发送结构化摘要列表 `DigestList`                            |
-| `digest_ack`                | 客户端 | 发送 `DigestListAck`，以 `digest_id` 和 `list_id` 确认列表 |
-| `idle_timeout_notification` | 服务端 | 通知表项已达到空闲超时时间                                 |
-| `error`                     | 服务端 | 异步报告流式请求错误，是否上报由服务端决定                 |
-| `other`                     | 双向   | 由架构扩展定义的流式消息                                   |
+| 字段 | 发送方 | 内容 |
+| --- | --- | --- |
+| `arbitration` | 双向 | 客户端提交选举 ID，服务端通知仲裁结果 |
+| `packet` | 双向 | 客户端发送 PacketOut，服务端发送 PacketIn |
+| `digest` | 服务端 | 发送结构化摘要列表 `DigestList` |
+| `digest_ack` | 客户端 | 发送 `DigestListAck`，以 `digest_id` 和 `list_id` 确认列表 |
+| `idle_timeout_notification` | 服务端 | 通知表项已达到空闲超时时间 |
+| `error` | 服务端 | 异步报告流式请求错误，是否上报由服务端决定 |
+| `other` | 双向 | 由架构扩展定义的流式消息 |
 
 控制器建立流后先发送 `arbitration`，收到 `status.code = OK` 后再执行主控操作，并持续接收后续仲裁通知。Python 请求迭代器耗尽时，gRPC 关闭请求方向。BMv2 随后结束响应流，RPC 状态为 `OK`，该流随即失去主控身份。此时再用该流的选举 ID 提交 `Write`，实测返回 `PERMISSION_DENIED`。[15.5.2 节](#1552-完整控制脚本)用发送队列保持请求流，用接收线程持续处理响应。
 
@@ -111,24 +111,24 @@ BMv2/PI 默认关闭流式错误上报。通过 [PI 的 `ServerConfig`](https://
 
 ## 15.3 RPC 与批量操作
 
-| RPC                           | 作用与返回方式                                        |
-| ----------------------------- | ----------------------------------------------------- |
-| `Write`                       | 更新表项、计数器值、多播组等实体，一元 RPC            |
-| `Read`                        | 按请求读取实体，服务端流式返回，须遍历所有响应        |
-| `SetForwardingPipelineConfig` | 按指定动作验证、保存或安装配置                        |
+| RPC | 作用与返回方式 |
+| --- | --- |
+| `Write` | 更新表项、计数器值、多播组等实体，一元 RPC |
+| `Read` | 按请求读取实体，服务端流式返回，须遍历所有响应 |
+| `SetForwardingPipelineConfig` | 按指定动作验证、保存或安装配置 |
 | `GetForwardingPipelineConfig` | 按请求的响应类型获取 P4Info、设备配置及 cookie 等内容 |
-| `StreamChannel`               | 双向流式消息                                          |
-| `Capabilities`                | 查询服务端声明的 P4Runtime API 版本                   |
+| `StreamChannel` | 双向流式消息 |
+| `Capabilities` | 查询服务端声明的 P4Runtime API 版本 |
 
 BMv2 的 `Capabilities` 实测返回 API `1.3.0`。
 
 `WriteRequest.atomicity` 决定批内失败如何处理，以及报文在更新期间能看到哪些状态。
 
-| 模式                | 批次行为                                                       |
-| ------------------- | -------------------------------------------------------------- |
-| `CONTINUE_ON_ERROR` | 默认模式。每项都尝试执行，成功项生效。报文可能看到中间状态     |
+| 模式 | 批次行为 |
+| --- | --- |
+| `CONTINUE_ON_ERROR` | 默认模式。每项都尝试执行，成功项生效。报文可能看到中间状态 |
 | `ROLLBACK_ON_ERROR` | 可选。失败时恢复批次开始前的状态，报文可能看到回滚前的中间状态 |
-| `DATAPLANE_ATOMIC`  | 可选。报文只看到批次开始前或成功提交后的状态                   |
+| `DATAPLANE_ATOMIC` | 可选。报文只看到批次开始前或成功提交后的状态 |
 
 BMv2/PI 对两种可选模式都在执行更新前返回 `UNIMPLEMENTED`。实测即使批内每项都有效，表项和计数器也保持原值。默认模式下，通过[逐项错误](#159-错误处理与常见陷阱)确认哪些更新失败，再读回设备状态。
 
@@ -170,10 +170,10 @@ p4c-bm2-ss --std p4-16 --arch v1model \
 
 新建拓扑时，按 [14.4.1 节](./14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)的建链命令创建主机、接口和静态邻居项。复用上一章的拓扑时，先停止占用接口的旧交换机，保留主机地址和邻居项。控制脚本按下表的 MAC 和 BMv2 端口写入单播表项。
 
-| 主机    | 主机 `eth0` 的 MAC  | 交换机侧接口 | BMv2 端口 |
-| ------- | ------------------- | ------------ | --------- |
-| `p14h1` | `02:00:00:00:00:01` | `p14s1`      | 1         |
-| `p14h2` | `02:00:00:00:00:02` | `p14s2`      | 2         |
+| 主机 | 主机 `eth0` 的 MAC | 交换机侧接口 | BMv2 端口 |
+| --- | --- | --- | --- |
+| `p14h1` | `02:00:00:00:00:01` | `p14s1` | 1 |
+| `p14h2` | `02:00:00:00:00:02` | `p14s2` | 2 |
 
 启动前用 `ss -ltn '( sport = :50051 or sport = :9090 )'` 检查 gRPC 的 TCP 50051 和 Thrift 的 TCP 9090 是否空闲。
 
@@ -525,11 +525,11 @@ Parser 提取 `cpu_out` 时消耗前置的两个字节。Ingress 确认 16 位�
 
 下表是 BMv2/PI 开启流式错误上报时的实测结果。CPU 入端口计数取自本例计数器的索引 510。
 
-| PacketOut 元数据                                  | CPU 入端口计数 | 实测结果                                                            |
-| ------------------------------------------------- | -------------- | ------------------------------------------------------------------- |
-| 省略 `egress_port` 或将它的值留空                 | 加 1           | 以 `egress_port = 0` 注入，由本例 Ingress 丢弃                      |
-| 同一 `egress_port` ID 先填 1 再填 2               | 加 1           | 采用最后一项，从端口 2 发出                                         |
-| 使用未知字段 ID，或填写超出 16 位的值（如 65536） | 不变           | 注入前拒绝，`StreamError` 的 `canonical_code` 为 `INVALID_ARGUMENT` |
+| PacketOut 元数据 | CPU 入端口计数 | 实测结果 |
+| --- | --- | --- |
+| 省略 `egress_port` 或将它的值留空 | 加 1 | 以 `egress_port = 0` 注入，由本例 Ingress 丢弃 |
+| 同一 `egress_port` ID 先填 1 再填 2 | 加 1 | 采用最后一项，从端口 2 发出 |
+| 使用未知字段 ID，或填写超出 16 位的值（如 65536） | 不变 | 注入前拒绝，`StreamError` 的 `canonical_code` 为 `INVALID_ARGUMENT` |
 
 用目标端口抓包确认报文是否发出。开启错误上报的方法见 [15.2.4 节](#1524-streamchannel)。
 
@@ -679,11 +679,11 @@ BMv2/PI 实测攒批和去重的等待时间都可能超过配置。将 `max_lis
 
 服务端按 `(device_id, role)` 分组仲裁。控制系统为同组的活跃连接分配各自的 `election_id`。它是 128 位无符号数，先比较 `high` 再比较 `low`，例如 `(1, 0)` 大于 `(0, 9)`。新连接提交已被同组活跃连接使用的选举 ID 时，服务端以 gRPC 状态 `INVALID_ARGUMENT` 结束新流。
 
-| 仲裁通知中的 `status.code` | 含义                                                     |
-| -------------------------- | -------------------------------------------------------- |
-| `OK`                       | 本连接是主控                                             |
-| `ALREADY_EXISTS`           | 本连接是备份，通知中的 `election_id` 是当前主控的选举 ID |
-| `NOT_FOUND`                | 当前没有主控                                             |
+| 仲裁通知中的 `status.code` | 含义 |
+| --- | --- |
+| `OK` | 本连接是主控 |
+| `ALREADY_EXISTS` | 本连接是备份，通知中的 `election_id` 是当前主控的选举 ID |
+| `NOT_FOUND` | 当前没有主控 |
 
 控制器持续接收仲裁通知。更高的选举 ID 接管后，原主控收到 `ALREADY_EXISTS`，后续写入返回 `PERMISSION_DENIED`。本章使用默认角色，实测备份可以读取计数器，发 `Write` 或设置流水线时会收到 `PERMISSION_DENIED`。BMv2/PI 将 PacketIn 交给主控，并丢弃备份发来的 PacketOut。
 
@@ -699,16 +699,16 @@ Python 客户端从 `grpc.RpcError.code()` 读取 RPC 状态码，从 `details()
 - `Write` 批内有更新失败时，RPC 状态为 `UNKNOWN`。按请求顺序解包 `details` 中的 `p4.v1.Error`，成功的项也有位置，对应 `canonical_code = OK`。实测按新表项、重复表项、新表项的顺序执行三个 `INSERT`，逐项状态为 `OK`、`ALREADY_EXISTS`、`OK`，两条新表项均生效。[第 15.5.2 节的 `write` 函数](#1552-完整控制脚本)
 - `Read` 的异常可能在迭代响应时出现，`try` 要覆盖整个遍历过程。在 [15.3 节的值集合批读用例](#153-rpc-与批量操作)中，客户端先收到表项，继续迭代时遇到 `UNIMPLEMENTED`。计数器可以单独再次读取。
 
-| 现象                                         | 检查重点                                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 现象 | 检查重点 |
+| --- | --- |
 | `p4.v1` 导入失败或含结构体的 P4Info 解析失败 | 核对解释器，并按 [1.3.3 节](./01-环境搭建.md#133-python-解释器与依赖)重新生成绑定、运行检查 |
-| 等待 gRPC 通道超时                           | 检查交换机是否启动，gRPC 地址是否和启动参数一致                                             |
-| 建连后写请求被拒绝                           | 仲裁响应是否成功、请求流是否仍开放、设备 ID/role/选举 ID 是否一致                           |
-| 表项更新返回 `ALREADY_EXISTS` 或 `NOT_FOUND` | 读回表项，确认它是否存在，再决定插入、修改或删除                                            |
-| 数值编码错误                                 | 大端序、非空字节串、声明位宽、LPM 前缀外位或 ternary 掩码外位                               |
-| PacketIn 收不到                              | CPU 端口配置、P4 路径、CPU 头有效位和 emit 顺序、主控流是否存活                             |
-| PacketOut 无输出                             | 元数据 ID 与值、Parser 的 CPU 分支、出端口检查和去头逻辑                                    |
-| `UNIMPLEMENTED`                              | 先确定状态来自整个 RPC 还是批内某项，再核对服务端对相应操作的支持                           |
+| 等待 gRPC 通道超时 | 检查交换机是否启动，gRPC 地址是否和启动参数一致 |
+| 建连后写请求被拒绝 | 仲裁响应是否成功、请求流是否仍开放、设备 ID/role/选举 ID 是否一致 |
+| 表项更新返回 `ALREADY_EXISTS` 或 `NOT_FOUND` | 读回表项，确认它是否存在，再决定插入、修改或删除 |
+| 数值编码错误 | 大端序、非空字节串、声明位宽、LPM 前缀外位或 ternary 掩码外位 |
+| PacketIn 收不到 | CPU 端口配置、P4 路径、CPU 头有效位和 emit 顺序、主控流是否存活 |
+| PacketOut 无输出 | 元数据 ID 与值、Parser 的 CPU 分支、出端口检查和去头逻辑 |
+| `UNIMPLEMENTED` | 先确定状态来自整个 RPC 还是批内某项，再核对服务端对相应操作的支持 |
 
 写请求超时后，先读回受影响的表项，再决定是否重试。已生效的表项再次执行 `INSERT` 会返回逐项 `ALREADY_EXISTS`。
 
@@ -719,7 +719,7 @@ Python 客户端从 `grpc.RpcError.code()` 读取 RPC 状态码，从 `details()
 用 P4Runtime 向 `MyIngress.dmac` 写入单播表项后，实测同一实例的 Thrift `table_dump` 也能看到该表项。P4Runtime 读取这张表时，从 BMv2 取得匹配键和动作，从 PI 的表项记录取得 `metadata`。
 
 | Thrift 操作 | P4Runtime 读回结果 | 数据面结果 |
-| ----------- | ------------------ | ---------- |
+| --- | --- | --- |
 | 将已有表项的出端口从 2 改为 3 | 动作参数为 3，`metadata` 取自原先的 P4Runtime 记录 | 从端口 3 发出 |
 | 新增一条从端口 2 转发的表项 | 读取该项或整表时，先收到实体，最终以 `INTERNAL` 结束，错误文字为 `Table state out-of-sync with target` | 从端口 2 发出 |
 | 删除已有表项 | 按该键读取时返回空结果 | 后续报文走默认动作 |

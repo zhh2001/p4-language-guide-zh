@@ -47,7 +47,7 @@ Resubmit 重新处理本次 ingress parser 收到的原始报文字节，recircu
 下表列出迁移时常用的 PSA 元数据，完整字段见目标工具链的 `psa.p4`。
 
 | 类型 | 主要字段与用途 |
-| ---- | -------------- |
+| --- | --- |
 | `psa_ingress_parser_input_metadata_t` | `ingress_port`、`packet_path`，提供入端口与到达路径 |
 | `psa_ingress_input_metadata_t` | 除入端口和路径外，Ingress 还可读取 `ingress_timestamp`、`parser_error` |
 | `psa_ingress_output_metadata_t` | `drop`、`egress_port`、`multicast_group`、`class_of_service`、克隆与重提交字段 |
@@ -87,7 +87,7 @@ package PSA_Switch<IH, IM, EH, EM, NM, CI2EM, CE2EM, RESUBM, RECIRCM>(
 ### 16.2.4 Extern 接口与调用位置
 
 | PSA 接口 | 需要注意的语义 |
-| -------- | ------------ |
+| --- | --- |
 | `Counter<W, S>` | `count(index)` 更新指定项，构造时可选择包数、字节数或两者。`W` 是计数值类型，`S` 是索引类型 |
 | `DirectCounter<W>` | 通过 `psa_direct_counter` 绑定表，在该表的动作中调用 `count()` 更新对应表项的计数 |
 | `Meter<S>` | `execute(index)` 按索引计量，`execute(index, color)` 还考虑报文已有的颜色，两者都返回 `PSA_MeterColor_t` |
@@ -123,7 +123,7 @@ PSA 的 `InternetChecksum` 状态按包独立。本章的 `psa_switch` 在省略
 ## 16.3 V1Model 与 PSA 对照
 
 | 项目 | V1Model / 本教程的 BMv2 目标 | PSA |
-| ---- | ------------------------------- | -------- |
+| --- | --- | --- |
 | 可编程块 | Parser、VerifyChecksum、Ingress、Egress、ComputeChecksum、Deparser | ingress、egress 各有 parser、control、deparser |
 | 普通路径的头部 | ingress 到 egress 传递已解析的头部状态 | ingress 反解析，egress 重新解析 |
 | 架构元数据 | `standard_metadata_t` 集中提供 | 按阶段拆分输入与输出结构 |
@@ -466,8 +466,8 @@ build/p4-tools/bin/python build/ch16/verify_pair.py
 ## 16.7 按目标与工具链选型
 
 | 需求 | 可考察的架构或工具 | 先核对的条件 |
-| ---- | ---- | ---- |
-| 复现本教程的软件实验 | V1Model + BMv2                 | 编译器、目标程序、控制平面与测试版本匹配 |
+| --- | --- | --- |
+| 复现本教程的软件实验 | V1Model + BMv2 | 编译器、目标程序、控制平面与测试版本匹配 |
 | 研究可移植交换机程序 | PSA 及具体实现 | 所需路径、extern、资源容量与控制平面支持 |
 | 为已有 Tofino 设备开发 | 对应版本的 TNA / T2NA 与 SDK | 芯片型号、编译映射、BSP、驱动和设备配置 |
 | 可编程 NIC 实验 | PNA 或设备专用架构 | 型号是否开放所需的 P4 编译和部署接口 |

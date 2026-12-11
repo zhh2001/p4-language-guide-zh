@@ -2,13 +2,13 @@
 
 ## C.1 官方规范与参考
 
-| 资料                                                                                                                                        | 本教程采用的版本    | 查阅用途                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------- |
-| [P4<sub>16</sub> Language Specification](https://p4.org/wp-content/uploads/sites/53/2024/10/P4-16-spec-v1.2.5.html)                         | 1.2.5               | 类型、表达式、Parser、Control、表和核心库的语言语义 |
-| [P4Runtime Specification](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html)                                               | 1.4.1               | P4Info、实体读写、仲裁、流水线配置与异步消息        |
-| [PSA Specification](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html)                                                  | 1.2                 | 可移植交换机架构的接口、报文路径与 extern 行为      |
-| [PNA Specification](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html)                                                  | 0.7，工作草案       | 面向网卡的可编程块、接口与处理流程                  |
-| [BMv2 `simple_switch` 说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md) | 实测提交 `2bdd0b7b` | V1Model 元数据、丢弃、复制、重提交等目标行为        |
+| 资料 | 本教程采用的版本 | 查阅用途 |
+| --- | --- | --- |
+| [P4<sub>16</sub> Language Specification](https://p4.org/wp-content/uploads/sites/53/2024/10/P4-16-spec-v1.2.5.html) | 1.2.5 | 类型、表达式、Parser、Control、表和核心库的语言语义 |
+| [P4Runtime Specification](https://p4lang.github.io/p4runtime/spec/v1.4.1/P4Runtime-Spec.html) | 1.4.1 | P4Info、实体读写、仲裁、流水线配置与异步消息 |
+| [PSA Specification](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PSA-v1.2.html) | 1.2 | 可移植交换机架构的接口、报文路径与 extern 行为 |
+| [PNA Specification](https://p4.org/wp-content/uploads/sites/53/p4-spec/docs/PNA-v0.7.html) | 0.7，工作草案 | 面向网卡的可编程块、接口与处理流程 |
+| [BMv2 `simple_switch` 说明](https://github.com/p4lang/behavioral-model/blob/2bdd0b7b2b2ae89faf2720f2158e9842bc6d2dd2/docs/simple_switch.md) | 实测提交 `2bdd0b7b` | V1Model 元数据、丢弃、复制、重提交等目标行为 |
 
 其他版本见 [P4 规范目录](https://p4.org/specifications/)。
 
@@ -21,12 +21,12 @@
 
 下表给出 `p4lang/tutorials` 的练习与本教程章节的对应关系。练习目录均位于链接仓库的 `exercises/` 下，运行环境见仓库说明。
 
-| 练习目录                | 练习内容                                               | 对照本教程              |
-| ----------------------- | ------------------------------------------------------ | ----------------------- |
-| `basic`、`basic_tunnel` | IPv4 转发、自定义隧道头的解析与封装                    | 第 3、6、8、9 章        |
-| `calc`、`load_balance`  | 自定义协议、动作和哈希选路                             | 第 7、12 章及 ECMP 示例 |
-| `p4runtime`             | 用控制程序配置流水线与表项                             | 第 15 章                |
-| `mri`                   | Multi-Hop Route Inspection，记录经过的交换机和队列信息 | 报头栈、元数据及遥测    |
+| 练习目录 | 练习内容 | 对照本教程 |
+| --- | --- | --- |
+| `basic`、`basic_tunnel` | IPv4 转发、自定义隧道头的解析与封装 | 第 3、6、8、9 章 |
+| `calc`、`load_balance` | 自定义协议、动作和哈希选路 | 第 7、12 章及 ECMP 示例 |
+| `p4runtime` | 用控制程序配置流水线与表项 | 第 15 章 |
+| `mri` | Multi-Hop Route Inspection，记录经过的交换机和队列信息 | 报头栈、元数据及遥测 |
 
 `mri` 用报头栈记录逐跳信息，是简化的 INT 教学练习。INT 的格式定义与采集机制见 [C.3 节](#c3-论文与阅读重点)列出的规范目录。使用本教程的工具链进行拓扑实验时，可练习 [P4Net 的 L3 转发和 Packet I/O 示例](https://zhh2001.github.io/p4net/examples/)。
 
@@ -59,22 +59,22 @@ INT 的报文格式、采集指令与报告机制可查阅 [p4-applications 的�
 
 ### 编译、运行与拓扑
 
-| 仓库                                                                  | 用途与使用条件                                                                   |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [p4lang/p4c](https://github.com/p4lang/p4c)                           | P4 编译器前端与多个目标后端。实际可用的后端取决于构建配置与依赖                  |
-| [p4lang/behavioral-model](https://github.com/p4lang/behavioral-model) | BMv2 软件报文处理框架，包括 `simple_switch` 等目标，用于观察和验证报文处理行为   |
-| [jafingerhut/p4-guide](https://github.com/jafingerhut/p4-guide)       | P4 工具链排错记录、示例程序及其运行说明                                          |
-| [zhh2001/p4net](https://github.com/zhh2001/p4net)                    | 创建 Linux 实验拓扑、启动 BMv2，并在交互终端通过 P4Runtime 配置交换机            |
+| 仓库 | 用途与使用条件 |
+| --- | --- |
+| [p4lang/p4c](https://github.com/p4lang/p4c) | P4 编译器前端与多个目标后端。实际可用的后端取决于构建配置与依赖 |
+| [p4lang/behavioral-model](https://github.com/p4lang/behavioral-model) | BMv2 软件报文处理框架，包括 `simple_switch` 等目标，用于观察和验证报文处理行为 |
+| [jafingerhut/p4-guide](https://github.com/jafingerhut/p4-guide) | P4 工具链排错记录、示例程序及其运行说明 |
+| [zhh2001/p4net](https://github.com/zhh2001/p4net) | 创建 Linux 实验拓扑、启动 BMv2，并在交互终端通过 P4Runtime 配置交换机 |
 
 ### 控制平面与测试
 
-| 仓库                                                                                                             | 用途与使用条件                                                                   |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [p4lang/p4runtime](https://github.com/p4lang/p4runtime)                                                          | P4Runtime 规范及 protobuf 接口定义。客户端绑定、协议版本和服务端能力需要配套核对 |
-| [p4lang/p4runtime-shell](https://github.com/p4lang/p4runtime-shell)                                              | 交互式 P4Runtime 客户端，通过目标的 P4Runtime 服务读写表项和其他实体             |
-| [opennetworkinglab/onos](https://github.com/opennetworkinglab/onos)                                              | 包含 P4Runtime 南向接口的 SDN 控制器，通过设备驱动和 pipeconf 对接具体流水线     |
-| [p4lang/ptf](https://github.com/p4lang/ptf)                                                                      | Packet Test Framework，用于组织发包与期望报文检查。控制平面配置由测试程序安排    |
-| [p4c 中的 P4Tools](https://github.com/p4lang/p4c/tree/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/p4tools) | 包括测试生成器 P4Testgen、随机程序生成器 P4Smith。需要相应构建选项及目标支持     |
+| 仓库 | 用途与使用条件 |
+| --- | --- |
+| [p4lang/p4runtime](https://github.com/p4lang/p4runtime) | P4Runtime 规范及 protobuf 接口定义。客户端绑定、协议版本和服务端能力需要配套核对 |
+| [p4lang/p4runtime-shell](https://github.com/p4lang/p4runtime-shell) | 交互式 P4Runtime 客户端，通过目标的 P4Runtime 服务读写表项和其他实体 |
+| [opennetworkinglab/onos](https://github.com/opennetworkinglab/onos) | 包含 P4Runtime 南向接口的 SDN 控制器，通过设备驱动和 pipeconf 对接具体流水线 |
+| [p4lang/ptf](https://github.com/p4lang/ptf) | Packet Test Framework，用于组织发包与期望报文检查。控制平面配置由测试程序安排 |
+| [p4c 中的 P4Tools](https://github.com/p4lang/p4c/tree/8b6de3c579e717ee278c38041b868e9ef2345f5f/backends/p4tools) | 包括测试生成器 P4Testgen、随机程序生成器 P4Smith。需要相应构建选项及目标支持 |
 
 ### 研究应用
 
@@ -109,11 +109,11 @@ INT 的报文格式、采集指令与报告机制可查阅 [p4-applications 的�
 
 ## C.9 会议与活动
 
-| 入口                                                   | 可查阅的内容                                          |
-| ------------------------------------------------------ | ----------------------------------------------------- |
-| [ACM SIGCOMM 活动目录](https://www.sigcomm.org/events) | SIGCOMM、CoNEXT、HotNets 等会议与研讨会入口           |
-| [USENIX 会议目录](https://www.usenix.org/conferences)  | NSDI 等会议。进入对应年份的页面查找论文、幻灯片和演讲 |
-| [P4 活动目录](https://p4.org/events/)                  | P4 Workshop、EuroP4 等社区活动的具体安排              |
+| 入口 | 可查阅的内容 |
+| --- | --- |
+| [ACM SIGCOMM 活动目录](https://www.sigcomm.org/events) | SIGCOMM、CoNEXT、HotNets 等会议与研讨会入口 |
+| [USENIX 会议目录](https://www.usenix.org/conferences) | NSDI 等会议。进入对应年份的页面查找论文、幻灯片和演讲 |
+| [P4 活动目录](https://p4.org/events/) | P4 Workshop、EuroP4 等社区活动的具体安排 |
 
 引用活动资料时注明年份、届次，以及论文、教程或演示等材料类型。
 

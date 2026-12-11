@@ -188,13 +188,13 @@ transition select(hdr.tcp.dstPort) {
 
 `core.p4` 为 `packet_in` 声明了以下主要方法：
 
-| 方法                 | 作用及单位                                             |
-| -------------------- | ------------------------------------------------------ |
-| `extract(hdr)`       | 提取一个定长报头，成功后推进游标                       |
+| 方法 | 作用及单位 |
+| --- | --- |
+| `extract(hdr)` | 提取一个定长报头，成功后推进游标 |
 | `extract(hdr, bits)` | 提取含一个 `varbit` 字段的报头，第二参数是该字段的位数 |
-| `lookahead<T>()`     | 查看当前位置的定长数据，不推进游标                     |
-| `advance(bits)`      | 按位数推进游标，不保存数据                             |
-| `length()`           | 返回输入报文总长度，单位为字节                         |
+| `lookahead<T>()` | 查看当前位置的定长数据，不推进游标 |
+| `advance(bits)` | 按位数推进游标，不保存数据 |
+| `length()` | 返回输入报文总长度，单位为字节 |
 
 `length()` 并非所有架构都支持。程序开始处理报文时，某些目标可能尚未收到完整报文，无法提供这个值。
 
@@ -286,14 +286,14 @@ if (sm.parser_error != error.NoError) {
 
 这段判断只丢弃已记录解析错误的报文。要按 `select` 未匹配的结果丢包，先在 Parser 的兜底分支记录错误，见 [6.4.1 节](#641-select-表达式)。
 
-| 错误                    | 常见原因                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| `PacketTooShort`        | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文                                    |
-| `NoMatch`               | `select` 未匹配时应报告的错误，BMv2 中可通过 `verify` 显式记录                             |
-| `StackOutOfBounds`      | 报头栈 `next`/`last` 越界，BMv2 的行为见 [5.9.2 节](./05-类型系统.md#592-操作与边界)        |
-| `HeaderTooShort`        | 可变长提取超过报头声明容量，见 [6.6.2 节](#662-可变宽度-extracthdr-bits)                    |
-| `ParserInvalidArgument` | 解析操作参数不满足目标要求                                                                  |
-| 用户声明的错误          | `verify` 条件失败                                                                           |
+| 错误 | 常见原因 |
+| --- | --- |
+| `PacketTooShort` | `extract`、`lookahead` 或 `advance` 所需数据超出输入报文 |
+| `NoMatch` | `select` 未匹配时应报告的错误，BMv2 中可通过 `verify` 显式记录 |
+| `StackOutOfBounds` | 报头栈 `next`/`last` 越界，BMv2 的行为见 [5.9.2 节](./05-类型系统.md#592-操作与边界) |
+| `HeaderTooShort` | 可变长提取超过报头声明容量，见 [6.6.2 节](#662-可变宽度-extracthdr-bits) |
+| `ParserInvalidArgument` | 解析操作参数不满足目标要求 |
+| 用户声明的错误 | `verify` 条件失败 |
 
 V1Model 的 `verify_checksum` 通过 `checksum_error` 报告校验和检查结果，与 `parser_error` 分别处理。
 
@@ -446,15 +446,15 @@ parser CountBytes(packet_in packet, out bit<8> count) {
 
 ## 6.13 可用操作与限制
 
-| 操作                   | 语言与目标规则                                          |
-| ---------------------- | ------------------------------------------------------- |
-| 状态转移形成循环       | 语言允许，需满足目标的循环和资源限制                    |
-| 递归调用 Parser        | 不允许                                                  |
-| 调用表、Control 或动作 | 不能在 Parser 中调用                                    |
-| `return`、`exit`       | 不能在 Parser 中使用                                    |
-| 赋值、整数运算、`if`   | 语言允许，具体运算和复杂度受目标限制                    |
-| 普通 `switch`          | P4<sub>16</sub> v1.2.5 中用于 Control，Parser 通过状态转移选择分支 |
-| 调用 extern 或函数     | 须符合语言调用规则，以及目标对该接口的限制              |
+| 操作 | 语言与目标规则 |
+| --- | --- |
+| 状态转移形成循环 | 语言允许，需满足目标的循环和资源限制 |
+| 递归调用 Parser | 不允许 |
+| 调用表、Control 或动作 | 不能在 Parser 中调用 |
+| `return`、`exit` | 不能在 Parser 中使用 |
+| 赋值、整数运算、`if` | 语言允许，具体运算和复杂度受目标限制 |
+| 普通 `switch` | P4<sub>16</sub> v1.2.5 中用于 Control，Parser 通过状态转移选择分支 |
+| 调用 extern 或函数 | 须符合语言调用规则，以及目标对该接口的限制 |
 
 ## 6.14 完整示例：Ethernet、单层 VLAN 与 IPv4 选项
 
@@ -584,13 +584,13 @@ Deparser 按 Ethernet、VLAN、IPv4 和选项的顺序输出有效报头，BMv2 
 
 可用以下情况检查行为：
 
-| 输入                                               | 预期                           |
-| -------------------------------------------------- | ------------------------------ |
-| 普通 IPv4、单层 VLAN + IPv4                        | 原端口返回，内容不变           |
-| IHL 为 6 或 15，选项字节完整                       | 选项及负载均保留               |
-| 未识别的 EtherType                                 | 按本例策略保留其负载并返回     |
-| IPv4 版本错误、IHL 小于 5、`totalLen` 小于报头长度 | 记录自定义错误，Ingress 丢弃   |
-| Ethernet、VLAN、IPv4 固定部分或所需选项被截断      | `PacketTooShort`，Ingress 丢弃 |
+| 输入 | 预期 |
+| --- | --- |
+| 普通 IPv4、单层 VLAN + IPv4 | 原端口返回，内容不变 |
+| IHL 为 6 或 15，选项字节完整 | 选项及负载均保留 |
+| 未识别的 EtherType | 按本例策略保留其负载并返回 |
+| IPv4 版本错误、IHL 小于 5、`totalLen` 小于报头长度 | 记录自定义错误，Ingress 丢弃 |
+| Ethernet、VLAN、IPv4 固定部分或所需选项被截断 | `PacketTooShort`，Ingress 丢弃 |
 
 ## 6.15 本章小结
 
