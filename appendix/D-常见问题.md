@@ -1,8 +1,6 @@
 # 附录 D · 常见问题与调试技巧
 
-本附录按编译、交换机运行和控制接口分层排查。命令从仓库根目录执行，接口名、监听端口和 Python 解释器按实际拓扑替换。
-
-下文使用 V1Model 的 `simple_switch` 和提供 P4Runtime 服务的 `simple_switch_grpc`。完整环境检查见[第 1 章](../docs/01-环境搭建.md)，流水线启动与控制器示例分别见[第 14 章](../docs/14-BMv2编译与运行.md)和[第 15 章](../docs/15-P4Runtime控制平面.md)。
+命令从仓库根目录运行。示例使用 V1Model 的 `simple_switch` 和 `simple_switch_grpc`，接口名、端口和 Python 解释器按实际拓扑替换。环境检查见[第 1 章](../docs/01-环境搭建.md)。
 
 ## D.1 编译期
 
@@ -15,13 +13,13 @@ command -v p4c-bm2-ss
 p4c-bm2-ss --version
 ```
 
-本机源码安装的头文件位于 `/usr/local/share/p4c/p4include/`。若通过名为 `p4lang-p4c` 的 Debian 软件包安装，可用下面的命令查看该包记录的路径：
+已安装 `p4lang-p4c` 软件包时，可查该包记录的头文件路径：
 
 ```bash
-dpkg -L p4lang-p4c | rg '/(core|v1model)\.p4$'
+dpkg -L p4lang-p4c | grep -E '/(core|v1model)\.p4$'
 ```
 
-确认目录中确有对应文件后，再增加搜索路径，例如：
+若编译失败，先按诊断检查对应文件是否存在。源码安装的头文件通常位于 `/usr/local/share/p4c/p4include/`。确认目录与编译器和程序采用的架构配套后，再用 `-I` 补上搜索路径：
 
 ```bash
 mkdir -p build/appendix-d
@@ -29,15 +27,13 @@ p4c-bm2-ss --std p4-16 -I /usr/local/share/p4c/p4include \
     -o build/appendix-d/hello.json examples/01-hello/hello.p4
 ```
 
-`-I` 增加头文件搜索目录。目录中缺少文件时，先补齐安装。存在多套工具链时，确认所选头文件与编译器版本及程序使用的架构配套。
+要核对预处理器实际选中的头文件，可用 `-M` 查看依赖路径。命令及实测退出状态见[附录 A.9](A-核心库core.p4解析.md#a9-核对本机使用的源文件)。
 
 ### D.1.2 `verify` 无法调用
 
-先检查是否包含 `core.p4`，以及参数是否为布尔条件和 `error` 值。核心库的 `verify` 只能在 Parser 中调用。本机在 Control 中调用时报告 `may only be invoked in parsers`。
+核心库的 `verify` 接受布尔条件和 `error` 值，在 Parser 中调用。条件为假时记录指定错误并结束解析。若诊断为 `may only be invoked in parsers`，先检查调用位置。
 
-V1Model 的 `VerifyChecksum` 是控制块，在其中使用架构提供的 `verify_checksum`。Ingress 可根据 `checksum_error` 或 `parser_error` 调用 `mark_to_drop`，丢弃标记与后续控制流的关系见 [D.2.2 节](#d22-日志出现-egress_spec--511)。
-
-`verify` 失败会令 Parser 进入 `reject`，但是否丢包还取决于架构和后续处理。V1Model 中通常由 Ingress 检查 `parser_error`。接口说明见[附录 A](A-核心库core.p4解析.md)。
+V1Model 在 `VerifyChecksum` 中调用 `verify_checksum`，通过 `checksum_error` 报告校验和错误。Parser 记录的错误通过 `parser_error` 传给 Ingress。需要丢包时，检查[丢弃标记与控制流](#d22-日志出现-egress_spec--511)。
 
 ### D.1.3 实参不是左值
 
@@ -52,32 +48,32 @@ control C(out bit<8> result) {
 }
 ```
 
-这里的 `y = result` 是**命名实参**，指定形参 `y` 对应的写回位置为 `result`。若改为 `f(y = 0)`，常量无法接收写回结果，编译器会报告左值错误。变量、可写字段和合法切片可作为写回位置，类型须与形参匹配。
+`f(y = result)` 用命名实参指定写回位置，`f(y = _)` 丢弃结果。若写成 `f(y = 0)`，编译器会报告 `must be a left-value`。变量、可写字段和合法切片可作为写回位置，类型须与形参匹配。
 
 ### D.1.4 编译时的类型、位宽不匹配
 
 根据诊断位置比较实参与形参、赋值两端或运算两侧的类型，再按语言的转换规则统一位宽。显式转换到较窄的类型时，需检查高位截断是否符合预期。
 
-语言检查与控制平面编码应分开定位：`.p4` 文件编译时的类型错误查[第 5 章](../docs/05-类型系统.md)。程序已运行、下发表项时发生的字节串错误查 D.3.4。后者需要读取实际部署程序的 P4Info。
+`.p4` 源码的类型错误见[第 5 章](../docs/05-类型系统.md)。若编译已通过，出错的是 P4Runtime 下发的值，则用已部署程序对应的 P4Info 核对[字节串编码](#d34-bit9-是否必须编码成两字节)。
 
 ### D.1.5 语言检查通过，目标后端仍报错
 
-`p4test` 主要检查语言与类型规则，`p4c-bm2-ss` 还要将程序转换成 BMv2 可执行的配置。若前者通过而后者失败，可从目标后端报告的操作或接口开始定位。
+用同一份源码和头文件分别运行 `p4test` 和目标编译器。`p4test` 通过后，若 `p4c-bm2-ss` 仍报告 `unsupported`，从诊断指出的操作或接口查起。
 
-遇到动作数、表容量、表达式或资源相关错误时，保留完整编译命令和第一条有意义的诊断，确认错误来自前端、后端还是运行时表项插入。硬件目标还需结合编译报告检查流水线放置、PHV 和存储资源。
+例如，V1Model 的 `VerifyChecksum` 中的普通赋值可以通过语言检查。BMv2 后端在这个块中只接受校验和验证调用，见[编译失败的定位](../docs/14-BMv2编译与运行.md#1422-编译失败的定位)。硬件目标的资源错误可进一步查编译报告中的流水线放置、PHV 和存储分配。
 
 ## D.2 运行期：BMv2
 
 ### D.2.1 发包后没有看到交换机处理
 
-按入口路径逐项检查：
+从发包端沿入口路径检查：
 
 1. 发包程序是否运行在拥有该接口的网络命名空间中。
 2. Linux 接口是否存在、启用，是否与 BMv2 的 `-i 端口号@接口名` 绑定一致。
 3. 交换机是否成功加载本次编译的 JSON，进程是否仍在运行。
 4. 入口抓包是否真的看到了预期帧，其长度和封装是否符合 Parser。
 
-例如，第 14 章手工创建的交换机侧接口为 `p14s1`。P4Net 拓扑中的对应接口为 `s1-eth1`。
+以下命令使用[第 14 章手工拓扑](../docs/14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)的交换机侧接口 `p14s1`。P4Net 拓扑中，对应接口为 `s1-eth1`。
 
 ```bash
 ip -br link
@@ -91,7 +87,7 @@ BMv2 `simple_switch` **可以使用端口 0**。本教程 V1Model 的端口字�
 
 ### D.2.2 日志出现 `egress_spec = 511`
 
-511 是本机 `simple_switch` 的**默认**丢弃端口，可通过目标参数 `--drop-port` 改变。`mark_to_drop` 将 `egress_spec` 设为当前丢弃值，并清除 `mcast_grp`。它本身不会终止控制流。
+`simple_switch` 的默认丢弃端口是 511。可以在启动命令末尾追加目标参数，例如 `-- --drop-port 509`。`mark_to_drop` 将 `egress_spec` 设为当前丢弃值并清除 `mcast_grp`，后续语句继续执行。
 
 沿后续动作追踪到阶段结束，重点检查：
 
@@ -99,7 +95,7 @@ BMv2 `simple_switch` **可以使用端口 0**。本教程 V1Model 的端口字�
 - 将 `egress_spec` 设为 0 会选择端口 0。
 - 请求克隆、重提交或多播时，还要按相应路径追踪副本。
 
-本机实测中，调用 `mark_to_drop` 后再设置普通输出端口，报文仍可转发。将丢弃端口改为 509 后，绑定端口 511 也可正常输出。完整顺序见 [11.5.8 节](../docs/11-V1Model架构.md#1158-多种请求同时出现时)。
+调用 `mark_to_drop` 后再设置已绑定的普通出端口，报文可以继续转发。把丢弃端口改为 509 后，已绑定的端口 511 可用于普通转发。多种请求的优先顺序见[第 11.5.8 节](../docs/11-V1Model架构.md#1158-多种请求同时出现时)。
 
 ### D.2.3 CLI 找不到表或动作
 
@@ -115,7 +111,7 @@ sudo bash examples/02-l2-switch/run.sh --keep
 simple_switch_CLI --thrift-port 9090
 ```
 
-在 CLI 中执行：
+在 CLI 中列出表、查看键与候选动作，再读回表项：
 
 ```text
 show_tables
@@ -123,7 +119,7 @@ table_info MyIngress.dmac
 table_dump MyIngress.dmac
 ```
 
-完全限定名便于消除歧义，但本机 CLI 也接受**唯一的名称后缀**，例如没有同名冲突时可使用 `dmac`。出现歧义、加载了旧 JSON、连错实例，或对象因未使用而被编译器消除，都可能导致名称不可用。默认运行不加 `--keep` 时，验证结束就会停止交换机，之后无法再连接该实例。
+CLI 接受完全限定名和唯一名称后缀，例如 `MyIngress.dmac` 和无歧义时的 `dmac`。如果 `show_tables` 没有列出目标表，回查实例加载的 JSON，并确认程序实际应用了该表。用完后回到运行 `run.sh --keep` 的终端，按 Ctrl+C 停止并清理拓扑。
 
 ### D.2.4 修改 IPv4 字段后校验和不正确
 
@@ -146,9 +142,9 @@ control MyComputeChecksum(inout headers hdr, inout metadata meta) {
 }
 ```
 
-`update_checksum` 对给定数据计算校验和并写回结果。这里的元组**没有包含 `hdrChecksum`**，因此原校验和值不参与计算，无需先将它置零。条件为 `false` 时，输出字段保持原值。
+这里将 `hdrChecksum` 留在元组之外，等价于把该字段按零计算。`update_checksum` 会写回新值，条件为 `false` 时保留原值。
 
-V1Model 的 `verify_checksum` 失败会设置 `checksum_error`，由后续逻辑决定是否丢弃。TCP/UDP 有各自的校验和，修改 IP 地址或传输层字段时，也要按其覆盖范围更新。
+V1Model 的 `verify_checksum` 通过 `checksum_error` 报告校验失败。使用 TCP/UDP 校验和时，修改受其覆盖的传输层数据或伪首部字段也需要更新相应校验和。
 
 ### D.2.5 新增 VLAN 没有正确出现在报文中
 
@@ -158,9 +154,9 @@ V1Model 的 `verify_checksum` 失败会设置 `checksum_error`，由后续逻辑
 
 ### D.2.6 报文没有从预期端口发出
 
-先读回转发表项，再沿日志检查是否命中、执行了哪个动作，以及 Egress 是否又修改了报头或标记丢弃。核对 Linux 接口绑定与输出端口的对应关系，最后在接收端抓包确认。
+先读回表项，核对 Ingress 命中的动作和入队时选定的端口。再检查 Egress 是否标记丢弃，并在接收端抓包确认。BMv2 在入队时已确定出端口，处理顺序见[第 11.3.4 节](../docs/11-V1Model架构.md#1134-egress)。
 
-BMv2 允许将普通报文从入端口发回，[Hello P4 示例](../examples/01-hello)就是这样做的。仓库 L2 示例在 Egress 主动丢弃输出端口等于入端口的报文，这是程序采用的回源过滤策略。检查反射时，在同一接口分别捕获进入交换机和由交换机发出的帧。
+BMv2 可以把报文从入端口发回，[Hello P4](../examples/01-hello/README.md) 就是这样做的。仓库 L2 示例由 Egress 主动过滤回源副本。检查反射时，在同一接口分别捕获进出方向的帧。
 
 若程序使用 `recirculate`，还需追踪报文重新进入 Parser 后的处理。
 
@@ -171,20 +167,20 @@ BMv2 允许将普通报文从入端口发回，[Hello P4 示例](../examples/01-
 | 修改内容 | 应采取的操作 |
 | --- | --- |
 | 已有表的表项 | 通过对应控制接口写入，并读回确认。通常无需重启交换机 |
-| `.p4` 源码 | 重新编译，再安装新的流水线配置。使用 P4Runtime 时同步更新配套的 P4Info |
+| `.p4` 源码 | 重新编译。按编号示例的默认方式重启并加载新 JSON，或通过 P4Runtime 安装匹配的 JSON 和 P4Info |
 | `commands.txt` 等文件 | 将命令实际提交给正确实例的 CLI，并检查每条命令的结果 |
 
 仓库编号示例的 `run.sh` 每次都会重新编译源码并启动新实例。02~05 的 `runtime/s1-commands.txt` 按新实例编写，加载前需过滤注释和空行。重复加载可能因表项或多播对象已存在而失败，修改运行中的表项时应使用相应的修改或删除命令，并读回确认。
 
-`simple_switch` 的 JSON 切换涉及 `--enable-swap`、`load_new_config_file` 和 `swap_configs`。P4Runtime 使用独立的流水线配置 RPC。在 BMv2 上，`VERIFY_AND_COMMIT` 重装会清空普通表项并恢复默认动作，详见 [15.2.2 节](../docs/15-P4Runtime控制平面.md#1522-forwardingpipelineconfig)。单条表项的修改通过 CLI 或 P4Runtime `Write` 完成。
+通过 Thrift 切换 JSON 时，启动 `simple_switch` 时传入 `-- --enable-swap`，再在 CLI 中用 `load_new_config_file` 和 `swap_configs`。使用 P4Runtime 的 BMv2 实验中，`VERIFY_AND_COMMIT` 重装会清空普通表项并恢复默认动作，见[流水线配置动作](../docs/15-P4Runtime控制平面.md#1522-forwardingpipelineconfig)。
 
 ## D.3 P4Runtime
 
 ### D.3.1 写操作提示不是主控
 
-先查看 `StreamChannel` 中的仲裁响应，再核对写入 RPC 的状态。P4Runtime v1.4.1 要求非主控写操作返回 `PERMISSION_DENIED`。
+先查看 `StreamChannel` 的仲裁响应。P4Runtime v1.4.1 对非主控的 `Write` 返回 `PERMISSION_DENIED`。
 
-检查设备 ID、角色和选举 ID 是否一致，是否收到该连接的成功仲裁响应，以及请求流和接收循环是否仍保持。主控身份会变化，需要持续处理仲裁消息。历史最高选举 ID 如何影响接管，见[第 15 章主备说明](../docs/15-P4Runtime控制平面.md#158-多控制器与主备)。
+获得主控资格后，用本连接参加仲裁时的设备 ID、角色和选举 ID 发出 `Write`。保持流和接收循环，继续处理主控资格的变更。历史最高选举 ID 对接管的影响见[第 15 章主备说明](../docs/15-P4Runtime控制平面.md#158-多控制器与主备)。
 
 同一设备、同一角色的选举 ID 由控制系统协调分配。
 
@@ -197,12 +193,12 @@ BMv2 允许将普通报文从入端口发回，[Hello P4 示例](../examples/01-
 | `exact` | 错用了 `lpm` 等消息分支，或遗漏必需字段 |
 | `lpm` | 前缀长度越界、前缀之外仍有非零位。全通配应省略该字段 |
 | `ternary` | 掩码为 0 的位置仍设置了值。全通配应省略该字段 |
-| `range` | 上下界颠倒，或用完整取值范围表示全通配 |
+| `range` | 上下界颠倒。全通配按 P4Runtime 规则省略整个字段 |
 | `optional` | 用错消息分支，或把精确匹配 0 当作全通配 |
 
 还要检查优先级和默认表项规则。含 `ternary`、`range` 或 `optional` 键的普通表项需要正整数优先级，P4Runtime 中数值较大者优先。默认表项使用空匹配列表、优先级 0，并通过 `MODIFY` 更新。
 
-批量 `Write` 失败时应读取 trailing metadata 中的 `grpc-status-details-bin`。本机逐项的 `INVALID_ARGUMENT` 等错误可能包在外层 `UNKNOWN` 中。仅打印外层状态会漏掉具体原因，错误结构与定位方法见 [15.9 节](../docs/15-P4Runtime控制平面.md#159-错误处理与常见陷阱)。
+批量 `Write` 返回 `UNKNOWN` 时，从 RPC 尾部元数据的 `grpc-status-details-bin` 读取 `INVALID_ARGUMENT` 等逐项错误。解码方式见[第 15.9 节](../docs/15-P4Runtime控制平面.md#159-错误处理与常见陷阱)。
 
 ### D.3.3 收不到 `PacketIn`
 
@@ -214,7 +210,7 @@ BMv2 允许将普通报文从入端口发回，[Hello P4 示例](../examples/01-
 4. 若程序使用 `@controller_header("packet_in")`，对应头是否已设置有效、初始化字段并按正确顺序输出，且 P4Info 元数据布局与程序一致。
 5. 客户端是否识别 `StreamMessageResponse.packet`，并根据 `metadata_id` 解码，而不是假定固定的数组下标。
 
-完整配置与收发示例见[第 15 章 Packet I/O](../docs/15-P4Runtime控制平面.md#156-packetinpacketout-与计数器实验)。
+完整配置见[第 15 章 Packet I/O](../docs/15-P4Runtime控制平面.md#156-packetinpacketout-与计数器实验)。可在 [Packet I/O 与控制器仲裁实验](https://github.com/zhh2001/p4runtime-cn-labs/tree/main/labs/07-stream-arbitration)里观察收发报文和主备切换。
 
 ### D.3.4 `bit<9>` 是否必须编码成两字节
 
@@ -235,24 +231,29 @@ BMv2 允许将普通报文从入端口发回，[Hello P4 示例](../examples/01-
 
 ### D.4.1 打开 BMv2 日志
 
-先在正确的交换机启动命令上添加 `--log-console --log-level trace`。下面以已建立第 14 章手工拓扑、尚未启动交换机为前提，运行原路反射示例：
+下面用原路反射示例记录 `trace` 日志。先按[第 14 章](../docs/14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)创建手工拓扑，再编译程序。
 
 ```bash
 mkdir -p build/appendix-d
 p4c-bm2-ss --std p4-16 -o build/appendix-d/hello.json \
     examples/01-hello/hello.p4
+```
+
+编译成功后，若 Thrift 端口 9090 空闲，可启动交换机。
+
+```bash
 sudo simple_switch --device-id 24 --thrift-port 9090 \
     --log-console --log-level trace \
     -i 1@p14s1 -i 2@p14s2 build/appendix-d/hello.json
 ```
 
-确认编译成功后再启动交换机。已有实例时，在其启动命令中增加日志参数并重启。上面的命令在前台运行，完成后用 Ctrl+C 停止。
+交换机在前台运行，完成后按 Ctrl+C 停止。
 
 需要写文件时，将 `--log-console` 换成 `--log-file build/appendix-d/switch.log --log-flush`，保留所需的日志等级。本机生成的文件名为 `switch.log.txt`，`--log-flush` 使日志及时写入文件。
 
 ### D.4.2 在正确的位置抓包
 
-以第 14 章手工拓扑中从端口 1 转发到端口 2 的报文为例，在两个终端分别运行：
+在[第 14 章手工拓扑](../docs/14-BMv2编译与运行.md#1441-手工创建-namespace-与-veth)中配置端口 1 到端口 2 的 L2 转发后，从两个终端分别抓包。
 
 ```bash
 mkdir -p build/appendix-d
@@ -263,7 +264,7 @@ sudo tcpdump -ni p14s1 -Q in -s 0 -w build/appendix-d/in.pcap
 sudo tcpdump -ni p14s2 -Q out -s 0 -w build/appendix-d/out.pcap
 ```
 
-这里的方向相对于抓包所在的 Linux 接口。反射实验应在同一接口分别观察进出方向。在主机侧抓包时，进入对应的主机命名空间并使用该主机的接口名。部分平台不支持 `-Q`，应结合接口、源地址和负载区分方向。
+捕获目标报文后，按 Ctrl+C 停止抓包，再读 PCAP。`-Q` 的方向以所在的 Linux 接口为准。反射实验在同一接口观察进出方向，主机侧抓包则进入对应命名空间并使用该主机的接口名。平台未提供 `-Q` 时，可用接口、源地址和负载区分方向。
 
 用 MAC、IP、协议字段和可辨认的负载关联同一帧，再比较修改字段与校验和。若接收接口已有报文而应用没有响应，继续检查主机协议栈及应用的接收情况。
 
@@ -310,8 +311,7 @@ print("PASS：5 帧报文在入口与出口逐字节一致")
 PYTHON
 ```
 
-
-从 PCAP 解析出的报文通常保留了原校验和值，修改后可删除受影响层的 `chksum` 字段，让 Scapy 在序列化时重新计算。负载长度改变时，还需更新或清除 `IP.len`、`UDP.len` 等长度字段。本机 Scapy 2.5.0 的 [IP、TCP、UDP 序列化实现](https://github.com/secdev/scapy/blob/v2.5.0/scapy/layers/inet.py)在 `chksum` 为 `None` 时自动计算相应校验和。
+修改从 PCAP 读出的报文后，删除受影响层的 `chksum` 字段，让 Scapy 在序列化时重新计算。负载长度改变时，也要更新或清除 `IP.len`、`UDP.len` 等长度字段。[Scapy 的 IP、TCP、UDP 序列化实现](https://github.com/secdev/scapy/blob/v2.5.0/scapy/layers/inet.py)
 
 ### D.4.4 定位“有入口包，没有出口包”
 
@@ -322,16 +322,16 @@ PYTHON
 | 入口 | 接口、端口号、报文字节与长度是否正确 |
 | Parser | 提取是否完成，`parser_error` 和有效位是否符合预期 |
 | Ingress | 匹配键、命中结果、执行动作及输出元数据 |
-| 复制与排队 | 是否请求多播、克隆或重提交，相关控制平面对象是否存在 |
+| 复制与排队 | 是否选中了出端口、多播组或克隆会话，相关配置是否已经下发 |
 | Egress | 是否再次标记丢弃，输出报头是否被修改 |
 | 校验和与 Deparser | 更新条件、字段范围、有效位与输出顺序 |
 | 出口及主机 | 实际绑定接口是否发出，接收端是否接受 |
 
-日志字段和措辞随版本、路径及日志等级变化。`Recirculating packet` 只与重循环路径有关，普通单播没有这一行是正常的。需要区分并发报文时，可给测试帧添加不同负载，并结合日志中的报文标识追踪。
+重提交或重循环时，继续追踪报文再次进入 Parser 后的处理。并发发包时可用不同负载标记测试帧，再结合日志中的报文标识定位。
 
 ### D.4.5 查看 p4c 的中间结果
 
-本机使用 `--dump` 指定目录，以 `--top4` 选择处理阶段。例如：
+用 `--dump` 指定目录，以 `--top4` 选择要输出的编译阶段。
 
 ```bash
 mkdir -p build/appendix-d/dump
@@ -341,7 +341,7 @@ p4c-bm2-ss --std p4-16 \
     -o build/appendix-d/hello.json examples/01-hello/hello.p4
 ```
 
-`--top4 FrontEndLast` 输出匹配该阶段名称的 P4 表示。`--toJSON` 输出编译器中端后的 IR。`hello.ir.json` 用于编译器调试，运行 BMv2 应加载 `-o` 生成的 `hello.json`。阶段名与参数以所装版本的 `--help` 为准。
+`--top4 FrontEndLast` 输出该阶段的 P4 表示，`--toJSON` 将编译器 IR 写到 `hello.ir.json`。BMv2 加载 `-o` 生成的目标配置 `hello.json`。
 
 只检查头文件展开时，也可使用：
 
@@ -350,7 +350,7 @@ p4c-bm2-ss --std p4-16 -E examples/01-hello/hello.p4 \
     > build/appendix-d/hello.preprocessed.p4
 ```
 
-本机该命令输出完整的预处理结果，标准错误为空，退出码为 1。这里用它查看头文件展开内容，程序是否有效仍通过完整编译确认。
+本机执行这条命令时输出完整，标准错误为空，退出码仍为 `1`。用它查看头文件展开内容，确认程序能否用于目标时运行完整编译。相关退出状态见[附录 A.9](A-核心库core.p4解析.md#a9-核对本机使用的源文件)。
 
 ## D.5 容易混淆的代码语义
 
@@ -358,7 +358,7 @@ p4c-bm2-ss --std p4-16 -E examples/01-hello/hello.p4 \
 
 给无效报头的字段赋值后，其有效位仍为 `false`，Deparser 会跳过该报头。构造新报头时，先调用 `setValid()`，再初始化所有将输出的字段。
 
-成功的 `extract` 会设置有效位，整份报头赋值会复制源报头的有效性。读取无效报头字段所得的值未规定，详见[第 5 章](../docs/05-类型系统.md)。
+成功的 `extract` 会设置有效位，整份报头赋值会复制源报头的有效性。读取无效报头字段所得的值未规定，见[有效位与字段初始化](../docs/05-类型系统.md#583-有效位与字段初始化)。
 
 ### D.5.2 报头相等比较包含有效性
 
@@ -368,13 +368,11 @@ p4c-bm2-ss --std p4-16 -E examples/01-hello/hello.p4 \
 - 仅一者有效时不相等。
 - 两者均有效时，所有对应字段都相等才算相等。
 
-`hdr.ipv4 == hdr.ipv4_backup` 按上述规则同时考虑有效性与字段内容。
-
 ### D.5.3 `hash` 的 `max` 是输出范围大小
 
 对 V1Model 的 `hash`，当 `max > 0` 且输出位宽足够时，结果位于 `[base, base + max - 1]`。`max = 0` 时返回 `base`。
 
-若 `base = 0`、`max = 10`，结果为 0~9，用作数组索引时只会访问前 10 个槽。希望覆盖 1024 个槽时，应调整范围，并让查表、数组容量和控制平面配置保持一致。范围决定可选槽位，实际分布还取决于哈希算法与输入数据，见[第 12 章](../docs/12-外部对象Extern.md)。
+若 `base = 0`、`max = 10`，结果为 0~9，用作数组索引时只访问前 10 个槽。需要覆盖更多槽位时，核对哈希范围、数组容量和控制平面配置。范围决定可选槽位，实际分布还取决于哈希算法与输入数据，见[第 11.5.3 节](../docs/11-V1Model架构.md#1153-hash)。
 
 ### D.5.4 匹配字段顺序取决于控制接口
 
@@ -387,12 +385,4 @@ CLI 中交换两个同位宽的匹配值，可能被正常接受，却写成另�
 
 ## D.6 如何整理可复现的问题
 
-提交问题前，尽量保留一个最小程序和一组可重复的输入。说明预期结果、实际结果、工具版本、编译与启动命令，以及实际下发的表项。涉及报文路径时附端口映射、相关日志和 PCAP。
-
-本教程的问题可提交到[本仓库 Issues](https://github.com/zhh2001/p4-language-guide-zh/issues)。一般使用问题可先搜索 [P4 Forum](https://forum.p4.org/)，工具缺陷按对应项目的贡献指引报告。更多入口见[附录 C](C-学习资源.md#c8-如何提问与报告问题)。
-
-## D.7 本地复核记录
-
-本附录的编译检查包括命名实参的正反例、`verify` 的调用位置、校验和片段、头文件展开与中间结果导出。运行检查覆盖 BMv2 文件日志、端口 0、可配置丢弃值、CLI 完整名称与唯一后缀，以及 Scapy 修改报文后的长度和校验和重算。
-
-P4Net 实验发送 5 帧带有 `appendix-d-probe` 负载的报文，分别在交换机入口与出口抓包，按 PCAP 字节核对转发结果。报头有效性、哈希和 P4Runtime 的相关实验见对应章节。
+保留一个最小 P4 程序、一组可重复的输入及实际下发的表项。说明预期与实际结果，涉及报文路径时附上端口映射、日志和 PCAP。报告渠道及材料清单见[附录 C](C-学习资源.md#c8-如何提问与报告问题)。
